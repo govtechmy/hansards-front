@@ -7,7 +7,8 @@ import { AnalyticsProvider } from "@lib/contexts/analytics";
 import { withi18n } from "@lib/decorators";
 import { routes } from "@lib/routes";
 import { Page } from "@lib/types";
-import { assertFulfilled, generateRange } from "@lib/utils";
+import { getMmsTerms } from "@lib/mms";
+import { assertFulfilled } from "@lib/utils";
 import { GetStaticProps, InferGetStaticPropsType } from "next";
 
 const CatalogueMMSPage: Page = ({
@@ -35,9 +36,14 @@ const CatalogueMMSPage: Page = ({
 export const getStaticProps: GetStaticProps = withi18n(
   ["catalogue", "enum", "hansard"],
   async () => {
-    const parlimens = generateRange(13, 15);
+    // Term diambil daripada takwim MMS, bukan dihadkan secara tetap
+    const takwim = await get("api/sitting/list", {
+      house: "majlis-mengangkat-sumpah",
+    });
+    const terms = getMmsTerms(takwim.data);
+
     const results = await Promise.allSettled(
-      parlimens.map(term =>
+      terms.map(term =>
         get("api/catalogue/", {
           house: "majlis-mengangkat-sumpah",
           term,
@@ -46,17 +52,14 @@ export const getStaticProps: GetStaticProps = withi18n(
     );
 
     const fulfilledResults = results.filter(assertFulfilled);
-    if (
-      fulfilledResults.length !== results.length ||
-      fulfilledResults.length === 0
-    ) {
+    if (fulfilledResults.length !== results.length) {
       throw new Error(
         "Failed to fetch catalogue data for majlis-mengangkat-sumpah"
       );
     }
     const archive = Object.assign(
       {},
-      ...fulfilledResults.map(e => e.value.data.catalogue_list)
+      ...fulfilledResults.map(e => e.value.data?.catalogue_list ?? {})
     );
 
     return {

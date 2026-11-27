@@ -85,6 +85,7 @@ export const MesyuaratDates = ({
     const { download: handleDownload } = useDownload({
       filename,
       analyticsId: hansard_id,
+      house: IS_MMS ? "majlis-mengangkat-sumpah" : undefined,
     });
 
     return (
@@ -197,8 +198,11 @@ export const MesyuaratDates = ({
 
   return (
     <div className="mx-auto grid w-full grid-cols-1 gap-4 max-md:overflow-auto max-md:p-4 md:grid-cols-2 lg:grid-cols-3">
-      {sitting_list.map((sitting, i) => (
-        <MesyuaratDateRow sitting={sitting} key={i} />
+      {sitting_list.map(sitting => (
+        <MesyuaratDateRow
+          sitting={sitting}
+          key={`${sitting.date}-${sitting.filename}`}
+        />
       ))}
     </div>
   );

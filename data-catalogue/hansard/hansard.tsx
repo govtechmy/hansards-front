@@ -3,6 +3,7 @@ import { SidebarOpen } from "@data-catalogue/hansard/sidebar";
 import MobileButton from "@data-catalogue/hansard/mobile-button";
 import { useAnalytics } from "@hooks/useAnalytics";
 import { useDownload } from "@hooks/useDownload";
+import { buildCatalogueLinks } from "@lib/catalogue-links";
 import { useTranslation } from "@hooks/useTranslation";
 import { cn, numFormat } from "@lib/helpers";
 import { routes } from "@lib/routes";
@@ -279,9 +280,10 @@ const Hansard = ({
         ? routes.KATALOG_DR
         : routes.KATALOG_DN;
 
-  const parlimen_link = `${dewan_route}#parlimen-${cycle.term}`;
-  const penggal_link = `${parlimen_link}-penggal-${cycle.session}`;
-  const mesyuarat_link = `${penggal_link}-mesyuarat-${cycle.meeting}`;
+  const { parlimen_link, penggal_link, mesyuarat_link } = buildCatalogueLinks(
+    dewan_route,
+    cycle
+  );
 
   // Legacy direct URL retained for props expecting a base path; actual downloads now proxy via /downloads.
   const hansard_url = `${process.env.NEXT_PUBLIC_DOWNLOAD_URL}${
@@ -298,6 +300,7 @@ const Hansard = ({
   const { download: handleDownload } = useDownload({
     filename,
     analyticsId: hansard_id,
+    house: IS_MMS ? "majlis-mengangkat-sumpah" : undefined,
   });
 
   return (
@@ -347,7 +350,7 @@ const Hansard = ({
                     </Link>
                   </BreadcrumbLink>
                 </BreadcrumbItem>
-                {!IS_MMS && (
+                {mesyuarat_link && (
                   <>
                     <BreadcrumbSeparator />
                     <BreadcrumbItem>
