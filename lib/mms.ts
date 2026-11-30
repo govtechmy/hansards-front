@@ -46,6 +46,36 @@ export const getMmsTerms = (takwim: unknown): string[] => {
     .map(String);
 };
 
+type Getter = (
+  route: string,
+  params?: Record<string, any>
+) => Promise<{ data?: any }>;
+
+/**
+ * Ambil arkib MMS: senarai term daripada `api/sitting/list`, kemudian satu
+ * panggilan `api/catalogue` bagi setiap term. Tiada term (respons kosong)
+ * memulangkan arkib kosong. Jika mana-mana panggilan gagal, ralat dilontar
+ * supaya ISR mengekalkan halaman terakhir yang baik, sama seperti halaman
+ * katalog dewan lain.
+ */
+export const loadMmsArchive = async (get: Getter): Promise<ArchiveMMS> => {
+  const house = "majlis-mengangkat-sumpah";
+  const takwim = await get("api/sitting/list", { house });
+  const terms = getMmsTerms(takwim?.data);
+
+  const results = await Promise.all(
+    terms.map(term => get("api/catalogue/", { house, term }))
+  );
+
+  const archive: ArchiveMMS = {};
+  results.forEach((res, i) => {
+    const list = res?.data?.catalogue_list;
+    if (list && typeof list === "object" && list[terms[i]])
+      archive[terms[i]] = list[terms[i]];
+  });
+  return archive;
+};
+
 /** Buang sitting tanpa tarikh sah atau nama fail, dan tarikh berulang (kunci React mesti unik). */
 export const cleanSittings = (list: unknown): Sitting[] => {
   if (!Array.isArray(list)) return [];

@@ -240,3 +240,92 @@ test("meeting link is only built when the cycle has a meeting", () => {
     "/katalog/dewan-rakyat#parlimen-15-penggal-1-mesyuarat-0"
   );
 });
+
+test("terms outside 13 to 15, such as 12 and 16, are kept", () => {
+  assert.deepEqual(
+    plain(mms.getMmsTerms([{ term: 16 }, { term: 12 }, { term: 14 }])),
+    ["12", "14", "16"]
+  );
+});
+
+const fakeGet =
+  (takwim, catalogues, calls = []) =>
+  async (route, params) => {
+    calls.push({ route, params });
+    if (route === "api/sitting/list") {
+      if (takwim instanceof Error) throw takwim;
+      return { data: takwim };
+    }
+    const c = catalogues[params.term];
+    if (c instanceof Error) throw c;
+    return { data: c };
+  };
+
+const node = date => ({ 1: { sitting_list: [sitting(date)] } });
+
+test("archive fetches one catalogue per term from the takwim, including 12 and 16", async () => {
+  const calls = [];
+  const get = fakeGet(
+    [{ term: 12 }, { term: 16 }, { term: 15 }],
+    {
+      12: { catalogue_list: { 12: node("2008-05-01") } },
+      15: { catalogue_list: { 15: node("2022-12-19") } },
+      16: { catalogue_list: { 16: node("2027-01-04") } },
+    },
+    calls
+  );
+  const archive = await mms.loadMmsArchive(get);
+  assert.deepEqual(Object.keys(archive).sort(), ["12", "15", "16"]);
+  assert.deepEqual(
+    plain(calls.filter(c => c.route === "api/catalogue/").map(c => c.params)),
+    [
+      { house: "majlis-mengangkat-sumpah", term: "12" },
+      { house: "majlis-mengangkat-sumpah", term: "15" },
+      { house: "majlis-mengangkat-sumpah", term: "16" },
+    ]
+  );
+  assert.deepEqual(plain(calls[0]), {
+    route: "api/sitting/list",
+    params: { house: "majlis-mengangkat-sumpah" },
+  });
+  assert.deepEqual(plain(mms.buildMmsCatalogue(archive).map(t => t.id)), [
+    "16",
+    "15",
+    "12",
+  ]);
+});
+
+test("empty takwim gives an empty archive without catalogue calls", async () => {
+  for (const takwim of [[], null, undefined, {}]) {
+    const calls = [];
+    const archive = await mms.loadMmsArchive(fakeGet(takwim, {}, calls));
+    assert.deepEqual(plain(archive), {});
+    assert.equal(calls.length, 1);
+  }
+});
+
+test("a term whose catalogue is empty is left out", async () => {
+  const archive = await mms.loadMmsArchive(
+    fakeGet([{ term: 15 }, { term: 16 }], {
+      15: { catalogue_list: { 15: node("2022-12-19") } },
+      16: { catalogue_list: {} },
+    })
+  );
+  assert.deepEqual(Object.keys(archive), ["15"]);
+});
+
+test("API failures are rethrown so ISR keeps the last good page", async () => {
+  await assert.rejects(
+    mms.loadMmsArchive(fakeGet(new Error("takwim down"), {})),
+    /takwim down/
+  );
+  await assert.rejects(
+    mms.loadMmsArchive(
+      fakeGet([{ term: 15 }, { term: 16 }], {
+        15: { catalogue_list: { 15: node("2022-12-19") } },
+        16: new Error("catalogue 500"),
+      })
+    ),
+    /catalogue 500/
+  );
+});
