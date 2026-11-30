@@ -172,25 +172,18 @@ const Keyword = ({
   );
 
   /**
-   * Klik bar menyempitkan **senarai dokumen di bawah graf sahaja**, mengikut
-   * reka bentuk Naincie: "Clickable bar and link directly to related list hasil
-   * carian". Dalam reka bentuk itu baris penapis kekal "Semua" dan graf tidak
-   * berubah; hanya senarai di bawah yang mengecil.
+   * Klik bar akan menjadiakan rekodkan yang dipaparkan hanya rekod yang related
+   * dengan tarikh pada bar sahaja (tapi data masih dlm julat carian sebelumnya).
+   * Lain output tidak akan berubah melainkan rekod yang dipaparkan dan bar graf
+   * di klik akan diwarnakan untuk menandakan bar itu yg diklik.
    *
-   * Sebab itu ia **tidak** menulis `tarikh_mula` dan `tarikh_akhir`. Kedua-dua
-   * parameter itu menyuap keempat-empat permintaan dalam `pages/cari`, jadi
-   * menulisnya akan membina semula graf dan menukar chip penapis. `graf_mula`
-   * dan `graf_akhir` pula hanya digunakan pada permintaan `api/search/`.
+   * Penapis asal tidak akan disentuh.
    *
-   * Keputusan Liza (14 Nov): julat meliputi keseluruhan tempoh bar, walaupun
-   * reka bentuk tidak menyatakannya.
    *
    * Tempoh bar dibaca daripada label itu sendiri (`barPeriod` dalam
    * `lib/bar-period.ts`). API sebenar (hansard-mod-api) menghantar label
    * sebagai rentetan, `"yyyy-MM"` untuk bar bulanan dan `"yyyy-MM-dd"` untuk
-   * bar harian. Versi awal menganggap label ialah milisaat epoch (bentuk Mock
-   * API lama) dan meneka bulanan daripada `diff > 1095`, jadi dengan API
-   * sebenar klik bar tidak berbuat apa-apa.
+   * bar harian.
    *
    * Pengiraan memakai waktu tempatan dengan sengaja. Carta memuat
    * `chartjs-adapter-date-fns` tanpa opsyen zon waktu, jadi ia memaparkan label
@@ -213,25 +206,20 @@ const Keyword = ({
   };
 
   /**
-   * Klik gelembung mencari perkataan itu, mengekalkan semua penapis semasa
+   * Klik bubble perkataan di dalam bubble akan dicari, dengan mengekalkan semua tapisan semasa
    * (dewan, tarikh, umur, parti dan lain-lain) kerana `setSearchParams`
-   * menggabungkan ke dalam URL sedia ada dan hanya menukar kunci yang diberi.
+   * menggabungkan ke dalam URL sedia ada dan hanya menukar keyword yang diberi.
    *
-   * `tepat` dikosongkan dengan sengaja: gelembung ialah satu perkataan, jadi
-   * mengekalkan mod Carian Tepat akan menghasilkan carian frasa tepat yang
-   * pengguna tidak minta.
+   * `tepat` dikosongkan: bubble ialah satu perkataan, jadi
+   * mod Carian adalah carian Tepat akan menghasilkan carian frasa tepat yang
+   * pengguna minta.
    *
    * `graf_mula` dan `graf_akhir` juga dikosongkan, atas sebab yang sama
    * seperti `handleSearch` dalam `keyword-filter.tsx`: pilihan bar graf milik
-   * carian sebelum ini. Perkataan baharu menghasilkan taburan tarikh yang
-   * berbeza, jadi tanpa ini senarai kekal tersempit kepada tempoh lama
-   * sementara graf menunjukkan julat baharu, dan bar yang di-highlight pun
-   * tersekat pada carian yang sudah tiada.
+   * carian sebelum ini. 
    *
    * `page` dikosongkan supaya carian baharu bermula di halaman pertama.
-   * Tanpa ini, klik gelembung semasa berada di halaman 5 meminta halaman 5
-   * bagi perkataan yang berbeza, yang selalunya tiada hasil.
-   *
+   
    * `keywordQuery` ditetapkan terus di sini, walaupun effect penyelarasan di
    * bawah akan menetapkannya juga apabila `q` tiba. Ini bukan pertindihan yang
    * sia-sia: `getServerSideProps` perlu satu pusingan ke pelayan, jadi tanpa
@@ -239,6 +227,7 @@ const Keyword = ({
    * Effect itu menguruskan Back dan Forward; baris ini memberi maklum balas
    * serta-merta pada klik.
    */
+
   const handleBubbleSearch = (word: string) => {
     setLoading(true);
     setKeywordQuery(word);
@@ -301,13 +290,13 @@ const Keyword = ({
   }, [timeseries]);
 
   /**
-   * Selaraskan kotak carian bila `q` dalam URL berubah tanpa komponen ini
-   * dimount semula. `useState` di atas hanya menyemai `keywordQuery` sekali,
-   * jadi tanpa effect ini kotak tertinggal dengan kata kunci lama apabila
-   * pengguna menekan Back atau Forward.
+   * `useState` hanya menetapkan nilai awal `keywordQuery` sekali sahaja.
+   * Jadi, apabila keyword dalam URL berubah (contohnya pengguna tekan Back/Forward),
+   * `keywordQuery` tidak berubah secara automatik.
    *
-   * Hanya bergantung pada `keyword`, jadi ia tidak mengganggu taipan pengguna:
-   * ia berjalan hanya apabila URL benar-benar bertukar.
+   * Gunakan `useEffect` untuk mengemas kini `keywordQuery` supaya kotak carian
+   * sentiasa memaparkan keyword terkini daripada URL.
+   * Effect hanya berjalan apabila `keyword` berubah.
    */
   useEffect(() => {
     setKeywordQuery(keyword ?? "");
@@ -430,9 +419,11 @@ const Keyword = ({
       </Section>
 
       {/*
-        Sasaran tatal bagi klik bar. Ia sengaja diletak di luar `count > 0`
-        supaya ia tetap ada apabila tempoh yang dipilih tiada hasil, jadi
-        pengguna dibawa ke keadaan kosong itu dan bukan ditinggalkan pada graf.
+        Scroll target sengaja di jadikan 0 supaya bahagian pada 
+        halaman yang akan dituju secara 
+        automatik apabila pengguna klik pada bar dalam graf.
+        Klik bar graf, halaman akan terus membawa pengguna ke bahagian 
+        keputusan carian, bukan sekadar kekal melihat graf.
       */}
       <div ref={resultsRef} className="scroll-mt-20" />
 

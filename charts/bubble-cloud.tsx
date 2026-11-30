@@ -1,5 +1,7 @@
 import { cn } from "@lib/helpers";
 import { ResponsiveCirclePacking } from "@nivo/circle-packing";
+import type { CircleProps } from "@nivo/circle-packing";
+import { animated } from "@react-spring/web";
 import { useTheme } from "next-themes";
 import { useMemo } from "react";
 
@@ -7,8 +9,8 @@ interface BubbleCloudProps {
   className?: string;
   data: Array<{ id: string; value: number }>;
   /**
-   * Bila diberi, setiap gelembung boleh diklik dan menerima perkataan
-   * gelembung itu. Bila tiada, gelembung kekal tidak boleh diklik seperti
+   * Setiap bubble boleh diklik dan menerima perkataan
+   * perkataan pada bubble akan di cari. Bila tiada, bubble kekal tidak boleh diklik seperti
    * sebelum ini (contohnya di `/cari-mp`, kerana `/cari` tiada penapis author
    * untuk mengekalkan konteks MP).
    */
@@ -16,7 +18,7 @@ interface BubbleCloudProps {
 }
 
 /**
- * Tangga saiz fon asal, bergantung pada radius sahaja. Dikekalkan sebagai
+ * Tangga/tingkat saiz fon asal, bergantung pada radius sahaja. Dikekalkan sebagai
  * **had atas**, jadi tiada label menjadi lebih besar daripada sebelum ini.
  */
 const ladderSize = (r: number) =>
@@ -82,6 +84,58 @@ const BubbleCloud = ({ className, data, onBubbleClick }: BubbleCloudProps) => {
     return chart_data;
   }, [data]);
 
+  /**
+   * Bulatan yang boleh dicapai kekunci.
+   *
+   * Nivo melukis `<circle>` SVG biasa, yang tidak boleh difokus. Komponen ini
+   * menambah `tabIndex`, semantik butang, dan pengendali Enter serta Space,
+   * supaya pintasan carian gelembung tidak terhad kepada tetikus.
+   *
+   * Ia **tidak** menyimpan state fokus. Kalau komponen ini dicipta semula
+   * apabila state berubah, React akan mount semula bulatan dan fokus akan
+   * hilang sebaik sahaja ia diperoleh. Sebab itu bulatan fokus dilukis oleh
+   * CSS pada bekas di bawah, dan `useMemo` di sini hanya bergantung pada
+   * pengendali klik.
+   *
+   * Space mesti `preventDefault`, kerana tingkah laku lalainya menatal
+   * halaman dan bukan mengaktifkan kawalan.
+   */
+  const circleComponent = useMemo(() => {
+    if (!isClickable) return undefined;
+    const Circle = ({ node, style, ...handlers }: CircleProps<any>) => {
+      const activate = () => {
+        if (node.depth > 0 && node.id) onBubbleClick(node.id);
+      };
+      return (
+        <animated.circle
+          cx={style.x}
+          cy={style.y}
+          r={style.radius}
+          fill={style.color}
+          opacity={style.opacity}
+          stroke={style.borderColor}
+          strokeWidth={style.borderWidth}
+          onMouseEnter={e => handlers.onMouseEnter?.(node, e)}
+          onMouseMove={e => handlers.onMouseMove?.(node, e)}
+          onMouseLeave={e => handlers.onMouseLeave?.(node, e)}
+          onClick={e => handlers.onClick?.(node, e)}
+          // Nod akar mengisi seluruh carta. Menjadikannya boleh difokus akan
+          // memberi satu hentian tab yang tidak berbuat apa-apa.
+          tabIndex={node.depth > 0 ? 0 : undefined}
+          role={node.depth > 0 ? "button" : undefined}
+          aria-label={node.depth > 0 ? `${node.id}: ${node.value}` : undefined}
+          onKeyDown={e => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              activate();
+            }
+          }}
+        />
+      );
+    };
+    return Circle;
+  }, [isClickable, onBubbleClick]);
+
   return (
     <>
       <div
@@ -90,11 +144,25 @@ const BubbleCloud = ({ className, data, onBubbleClick }: BubbleCloudProps) => {
           // Isyarat boleh klik. Label sudah `pointerEvents: "none"`, jadi klik
           // sampai ke bulatan di bawahnya.
           isClickable &&
-            "[&_circle:hover]:opacity-75 [&_circle]:cursor-pointer [&_circle]:transition-opacity"
+            "[&_circle:hover]:opacity-75 [&_circle]:cursor-pointer [&_circle]:transition-opacity",
+          // Bulatan fokus dilukis sendiri melalui `stroke`, bukan `outline`.
+          // Sokongan `outline` pada elemen SVG tidak konsisten antara pelayar,
+          // manakala `stroke` ialah atribut persembahan yang CSS boleh ganti
+          // di semua pelayar. Warnanya bertukar ikut tema supaya ia kelihatan
+          // pada latar cerah dan gelap.
+          isClickable &&
+            "[&_circle:focus-visible]:stroke-black [&_circle:focus-visible]:stroke-[3px] [&_circle:focus-visible]:outline-none dark:[&_circle:focus-visible]:stroke-white"
         )}
       >
         <ResponsiveCirclePacking
           data={_data}
+          // Prop ini hanya dihantar apabila gelembung boleh diklik. Menghantar
+          // `undefined` bergantung pada nivo mempunyai nilai lalai untuk
+          // `circleComponent`, dan `commonDefaultProps` nivo justeru
+          // mengecualikan kunci itu. Dengan spread bersyarat, laluan tidak
+          // boleh klik (contohnya `/cari-mp`) melihat prop yang sama seperti
+          // sebelum perubahan ini.
+          {...(circleComponent ? { circleComponent } : {})}
           onClick={
             isClickable
               ? node => {
