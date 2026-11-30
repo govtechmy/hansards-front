@@ -73,7 +73,7 @@ const Keyword = ({
   const ref = useRef<HTMLDivElement | null>(null);
   const { theme } = useTheme();
 
-  const { q, dewan, tarikh_mula, tarikh_akhir } = query;
+  const { q, dewan, tarikh_mula, tarikh_akhir, graf_mula } = query;
   const keyword = q ? String(q) : undefined;
   // The word that is really searched: the backend's correction when there is
   // one, otherwise what the user typed. `keyword` stays the typed word because
@@ -93,6 +93,88 @@ const Keyword = ({
   // Paksi carta dan slider ikut bentuk data sebenar, bukan `diff`: tanpa
   // tarikh dalam URL `diff` ialah 0 walaupun backend menghantar bar bulanan
   const monthly = isMonthlySeries(timeseries.date);
+
+  /**
+   * Bar yang sedang dipilih, dibaca daripada URL dan **bukan** daripada state
+   * React. Klik bar menjalankan `router.push`, jadi komponen ini dimount
+   * semula dan apa-apa state tempatan akan hilang. Membaca `graf_mula`
+   * bermakna highlight kekal betul selepas refresh, selepas Back dan Forward,
+   * dan pada pautan yang dikongsi.
+   */
+  const selectedDate = typeof graf_mula === "string" ? graf_mula : undefined;
+
+  /**
+   * Gaya setiap bar. Hanya **warna dan lebar border** berubah, bukan
+   * ketinggian: ketinggian membawa makna bilangan ucapan, jadi ia tidak boleh
+   * disentuh.
+   *
+   * Bar terpilih memakai hue yang berbeza, bukan versi pekat warna asas. Pada
+   * julat yang panjang satu bar boleh jadi hanya satu atau dua piksel, dan
+   * pada lebar itu warna sekeluarga masih sukar dibezakan. Hue dipilih untuk
+   * kontras dengan **latar** carta, bukan sekadar dengan bar lain: ungu gelap
+   * atas latar putih, turquoise cerah atas latar gelap.
+   *
+   * Border turut dipertebal. Itulah yang sebenarnya menolong bar paling
+   * kecil, kerana ia menambah jejak visual tanpa menyentuh ketinggian.
+   *
+   * Padanan memakai `barPeriod` yang sama seperti `handleBarClick`, jadi label
+   * bulanan (`"2024-03"`) dan harian (`"2024-03-15"`) kedua-duanya sepadan
+   * dengan `graf_mula` yang berbentuk `"yyyy-MM-dd"`.
+   */
+  const barStyle = useMemo(() => {
+    const light = theme === "light";
+    const fill = light ? COLOR.PRIMARY_H : COLOR.SECONDARY_H;
+    const border = light ? COLOR.PRIMARY : COLOR.SECONDARY;
+    const selected = light ? COLOR.PURPLE : COLOR.TURQUOISE;
+
+    // Tiada pilihan, atau carta memaparkan bar dummy: satu nilai mencukupi.
+    // Array per-titik di sini akan tidak sepadan panjang dengan `dummyFreq`.
+    if (!selectedDate || chartEmpty)
+      return {
+        backgroundColor: fill,
+        borderColor: border,
+        borderWidth: 1.5,
+      };
+
+    const isSelected = (label: unknown) => {
+      const period = barPeriod(label);
+      return !!period && format(period.from, "yyyy-MM-dd") === selectedDate;
+    };
+
+    return {
+      backgroundColor: coordinate.date.map((d: unknown) =>
+        isSelected(d) ? selected : fill
+      ),
+      borderColor: coordinate.date.map((d: unknown) =>
+        isSelected(d) ? selected : border
+      ),
+      borderWidth: coordinate.date.map((d: unknown) =>
+        isSelected(d) ? 3 : 1.5
+      ),
+    };
+  }, [chartEmpty, coordinate.date, selectedDate, theme]);
+
+  /**
+   * Selepas klik bar, bawa pengguna ke senarai dokumen yang baru disempitkan.
+   * Klik itu satu navigasi SSR, jadi effect ini berjalan pada render selepas
+   * tarikh baharu tiba, bukan serentak dengan klik.
+   *
+   * Ia turut berjalan pada pautan yang dikongsi yang sudah mengandungi
+   * `graf_mula`, dan itu memang dikehendaki: URL sedemikian bermaksud "tunjuk
+   * dokumen bagi tempoh ini".
+   */
+  const resultsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!selectedDate) return;
+    const reduceMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+    resultsRef.current?.scrollIntoView({
+      behavior: reduceMotion ? "auto" : "smooth",
+      block: "start",
+    });
+  }, [selectedDate]);
+
   const dummyFreq = useMemo(
     () => Array.from({ length: 365 }, () => Math.random() * 25 + 25),
     []
@@ -302,13 +384,9 @@ const Keyword = ({
                         type: "bar",
                         data: chartEmpty ? dummyFreq : coordinate.freq,
                         label: usedKeyword,
-                        backgroundColor:
-                          theme === "light"
-                            ? COLOR.PRIMARY_H
-                            : COLOR.SECONDARY_H,
-                        borderColor:
-                          theme === "light" ? COLOR.PRIMARY : COLOR.SECONDARY,
-                        borderWidth: 1.5,
+                        backgroundColor: barStyle.backgroundColor,
+                        borderColor: barStyle.borderColor,
+                        borderWidth: barStyle.borderWidth,
                       },
                     ],
                   }}
@@ -343,6 +421,13 @@ const Keyword = ({
           </SliderProvider>
         </div>
       </Section>
+
+      {/*
+        Sasaran tatal bagi klik bar. Ia sengaja diletak di luar `count > 0`
+        supaya ia tetap ada apabila tempoh yang dipilih tiada hasil, jadi
+        pengguna dibawa ke keadaan kosong itu dan bukan ditinggalkan pada graf.
+      */}
+      <div ref={resultsRef} className="scroll-mt-20" />
 
       {count > 0 && (
         <>
