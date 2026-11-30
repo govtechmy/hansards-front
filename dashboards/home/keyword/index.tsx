@@ -104,18 +104,9 @@ const Keyword = ({
   const selectedDate = typeof graf_mula === "string" ? graf_mula : undefined;
 
   /**
-   * Gaya setiap bar. Hanya **warna dan lebar border** berubah, bukan
-   * ketinggian: ketinggian membawa makna bilangan ucapan, jadi ia tidak boleh
-   * disentuh.
+   * Bila bar diklik hanya **warna dan lebar border** berubah
    *
-   * Bar terpilih memakai hue yang berbeza, bukan versi pekat warna asas. Pada
-   * julat yang panjang satu bar boleh jadi hanya satu atau dua piksel, dan
-   * pada lebar itu warna sekeluarga masih sukar dibezakan. Hue dipilih untuk
-   * kontras dengan **latar** carta, bukan sekadar dengan bar lain: ungu gelap
-   * atas latar putih, turquoise cerah atas latar gelap.
-   *
-   * Border turut dipertebal. Itulah yang sebenarnya menolong bar paling
-   * kecil, kerana ia menambah jejak visual tanpa menyentuh ketinggian.
+   * Bar terpilih memakai warna yang berbeza.
    *
    * Padanan memakai `barPeriod` yang sama seperti `handleBarClick`, jadi label
    * bulanan (`"2024-03"`) dan harian (`"2024-03-15"`) kedua-duanya sepadan
@@ -228,8 +219,18 @@ const Keyword = ({
    *
    * `tepat` dikosongkan dengan sengaja: gelembung ialah satu perkataan, jadi
    * mengekalkan mod Carian Tepat akan menghasilkan carian frasa tepat yang
-   * pengguna tidak minta. Kunci itu belum wujud di staging (ia datang bersama
-   * tugasan A) dan memadam kunci yang tiada adalah selamat.
+   * pengguna tidak minta.
+   *
+   * `graf_mula` dan `graf_akhir` juga dikosongkan, atas sebab yang sama
+   * seperti `handleSearch` dalam `keyword-filter.tsx`: pilihan bar graf milik
+   * carian sebelum ini. Perkataan baharu menghasilkan taburan tarikh yang
+   * berbeza, jadi tanpa ini senarai kekal tersempit kepada tempoh lama
+   * sementara graf menunjukkan julat baharu, dan bar yang di-highlight pun
+   * tersekat pada carian yang sudah tiada.
+   *
+   * `page` dikosongkan supaya carian baharu bermula di halaman pertama.
+   * Tanpa ini, klik gelembung semasa berada di halaman 5 meminta halaman 5
+   * bagi perkataan yang berbeza, yang selalunya tiada hasil.
    *
    * `keywordQuery` ditetapkan terus di sini, walaupun effect penyelarasan di
    * bawah akan menetapkannya juga apabila `q` tiba. Ini bukan pertindihan yang
@@ -242,7 +243,13 @@ const Keyword = ({
     setLoading(true);
     setKeywordQuery(word);
     router.push(
-      `${routes.CARI}${setSearchParams(router.asPath, { q: word, tepat: "" })}`
+      `${routes.CARI}${setSearchParams(router.asPath, {
+        q: word,
+        tepat: "",
+        graf_mula: "",
+        graf_akhir: "",
+        page: "",
+      })}`
     );
   };
 
