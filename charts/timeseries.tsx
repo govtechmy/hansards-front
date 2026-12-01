@@ -185,10 +185,20 @@ const Timeseries: FunctionComponent<TimeseriesProps> = ({
       animation: {
         duration: enableAnimation ? 1000 : 0,
       },
-      // Chart.js memberi elemen aktif terus, jadi tiada ref diperlukan.
-      // Bila klik jatuh pada ruang kosong, `elements` kosong dan kita abaikan.
+      // Klik memilih bar yang sama seperti tooltip (`mode: "index"`,
+      // `intersect: false` di bawah), jadi klik di celah bar yang rapat tetap
+      // memilih bar terdekat. Tetapan lalai Chart.js (`intersect: true`)
+      // memerlukan klik tepat kena bar, dan bila bar kurang 1px lebar
+      // pengguna nampak tarikh dalam tooltip tetapi klik tidak berbuat apa-apa.
       onClick: onClick
-        ? (_event, elements) => {
+        ? (event, _elements, chart) => {
+            if (!event.native) return;
+            const elements = chart.getElementsAtEventForMode(
+              event.native,
+              "index",
+              { intersect: false },
+              false
+            );
             if (!elements.length) return;
             const { index } = elements[0];
             const label = data.labels?.[index];

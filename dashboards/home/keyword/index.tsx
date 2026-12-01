@@ -10,13 +10,8 @@ import { SliderProvider } from "@lib/contexts/slider";
 import { cn } from "@lib/helpers";
 import { capitalize, setSearchParams } from "@lib/utils";
 import { routes } from "@lib/routes";
-import {
-  differenceInCalendarDays,
-  endOfMonth,
-  format,
-  parseISO,
-  startOfMonth,
-} from "date-fns";
+import { barPeriod, isMonthlySeries } from "@lib/bar-period";
+import { format } from "date-fns";
 import { useTheme } from "next-themes";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/router";
@@ -54,7 +49,7 @@ export interface KeywordProps extends ExcerptsProps {
   query: ParsedUrlQuery;
   dewan_counts: Record<string, number>;
   speakers: Array<Speaker>;
-  timeseries: Record<"date" | "freq", number[]>;
+  timeseries: { date: Array<number | string>; freq: number[] };
   top_speakers?: Array<Record<string, number>>;
   top_word_freq?: Record<string, number>;
   takwim?: TakwimTerm[] | null;
@@ -78,7 +73,7 @@ const Keyword = ({
   const ref = useRef<HTMLDivElement | null>(null);
   const { theme } = useTheme();
 
-  const { q, dewan, tarikh_mula, tarikh_akhir } = query;
+  const { q, dewan, tarikh_mula, tarikh_akhir, graf_mula } = query;
   const keyword = q ? String(q) : undefined;
   // The word that is really searched: the backend's correction when there is
   // one, otherwise what the user typed. `keyword` stays the typed word because
@@ -90,41 +85,105 @@ const Keyword = ({
   const [suggestion, setSuggestion] = useState<string>("");
 
   const house = dewan ? String(dewan) : "";
-  const start =
-    tarikh_mula && !Array.isArray(tarikh_mula)
-      ? parseISO(tarikh_mula)
-      : undefined;
-  const end =
-    tarikh_akhir && !Array.isArray(tarikh_akhir)
-      ? parseISO(tarikh_akhir)
-      : undefined;
-  const diff =
-    start && end ? Math.abs(differenceInCalendarDays(start, end)) : 0;
-
   const [loading, setLoading] = useState<boolean>(false);
   const [range, setRange] = useState<number[]>([0, timeseries.date.length - 1]);
   const { coordinate } = useSlice(timeseries, range as [number, number]);
 
   const chartEmpty = coordinate.freq.length === 0;
+  // Paksi carta dan slider ikut bentuk data sebenar, bukan `diff`: tanpa
+  // tarikh dalam URL `diff` ialah 0 walaupun backend menghantar bar bulanan
+  const monthly = isMonthlySeries(timeseries.date);
+
+  /**
+   * Bar yang sedang dipilih, dibaca daripada URL dan **bukan** daripada state
+   * React. Klik bar menjalankan `router.push`, jadi komponen ini dimount
+   * semula dan apa-apa state tempatan akan hilang. Membaca `graf_mula`
+   * bermakna highlight kekal betul selepas refresh, selepas Back dan Forward,
+   * dan pada pautan yang dikongsi.
+   */
+  const selectedDate = typeof graf_mula === "string" ? graf_mula : undefined;
+
+  /**
+   * Bila bar diklik hanya **warna dan lebar border** berubah
+   *
+   * Bar terpilih memakai warna yang berbeza.
+   *
+   * Padanan memakai `barPeriod` yang sama seperti `handleBarClick`, jadi label
+   * bulanan (`"2024-03"`) dan harian (`"2024-03-15"`) kedua-duanya sepadan
+   * dengan `graf_mula` yang berbentuk `"yyyy-MM-dd"`.
+   */
+  const barStyle = useMemo(() => {
+    const light = theme === "light";
+    const fill = light ? COLOR.PRIMARY_H : COLOR.SECONDARY_H;
+    const border = light ? COLOR.PRIMARY : COLOR.SECONDARY;
+    const selected = light ? COLOR.PURPLE : COLOR.TURQUOISE;
+
+    // Tiada pilihan, atau carta memaparkan bar dummy: satu nilai mencukupi.
+    // Array per-titik di sini akan tidak sepadan panjang dengan `dummyFreq`.
+    if (!selectedDate || chartEmpty)
+      return {
+        backgroundColor: fill,
+        borderColor: border,
+        borderWidth: 1.5,
+      };
+
+    const isSelected = (label: unknown) => {
+      const period = barPeriod(label);
+      return !!period && format(period.from, "yyyy-MM-dd") === selectedDate;
+    };
+
+    return {
+      backgroundColor: coordinate.date.map((d: unknown) =>
+        isSelected(d) ? selected : fill
+      ),
+      borderColor: coordinate.date.map((d: unknown) =>
+        isSelected(d) ? selected : border
+      ),
+      borderWidth: coordinate.date.map((d: unknown) =>
+        isSelected(d) ? 3 : 1.5
+      ),
+    };
+  }, [chartEmpty, coordinate.date, selectedDate, theme]);
+
+  /**
+   * Selepas klik bar, bawa pengguna ke senarai dokumen yang baru disempitkan.
+   * Klik itu satu navigasi SSR, jadi effect ini berjalan pada render selepas
+   * tarikh baharu tiba, bukan serentak dengan klik.
+   *
+   * Ia turut berjalan pada pautan yang dikongsi yang sudah mengandungi
+   * `graf_mula`, dan itu memang dikehendaki: URL sedemikian bermaksud "tunjuk
+   * dokumen bagi tempoh ini".
+   */
+  const resultsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!selectedDate) return;
+    const reduceMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+    resultsRef.current?.scrollIntoView({
+      behavior: reduceMotion ? "auto" : "smooth",
+      block: "start",
+    });
+  }, [selectedDate]);
+
   const dummyFreq = useMemo(
     () => Array.from({ length: 365 }, () => Math.random() * 25 + 25),
     []
   );
 
   /**
-   * Klik bar menyempitkan **senarai dokumen di bawah graf sahaja**, mengikut
-   * reka bentuk Naincie: "Clickable bar and link directly to related list hasil
-   * carian". Dalam reka bentuk itu baris penapis kekal "Semua" dan graf tidak
-   * berubah; hanya senarai di bawah yang mengecil.
+   * Klik bar akan menjadiakan rekodkan yang dipaparkan hanya rekod yang related
+   * dengan tarikh pada bar sahaja (tapi data masih dlm julat carian sebelumnya).
+   * Lain output tidak akan berubah melainkan rekod yang dipaparkan dan bar graf
+   * di klik akan diwarnakan untuk menandakan bar itu yg diklik.
    *
-   * Sebab itu ia **tidak** menulis `tarikh_mula` dan `tarikh_akhir`. Kedua-dua
-   * parameter itu menyuap keempat-empat permintaan dalam `pages/cari`, jadi
-   * menulisnya akan membina semula graf dan menukar chip penapis. `graf_mula`
-   * dan `graf_akhir` pula hanya digunakan pada permintaan `api/search/`.
+   * Penapis asal tidak akan disentuh.
    *
-   * Satu bar mewakili satu bulan apabila julat melebihi 1095 hari, dan satu
-   * hari jika tidak. Keputusan Liza (14 Nov): julat meliputi keseluruhan
-   * tempoh bar, walaupun reka bentuk tidak menyatakannya.
+   *
+   * Tempoh bar dibaca daripada label itu sendiri (`barPeriod` dalam
+   * `lib/bar-period.ts`). API sebenar (hansard-mod-api) menghantar label
+   * sebagai rentetan, `"yyyy-MM"` untuk bar bulanan dan `"yyyy-MM-dd"` untuk
+   * bar harian.
    *
    * Pengiraan memakai waktu tempatan dengan sengaja. Carta memuat
    * `chartjs-adapter-date-fns` tanpa opsyen zon waktu, jadi ia memaparkan label
@@ -132,12 +191,9 @@ const Keyword = ({
    * sepadan dengan label yang pengguna klik.
    */
   const handleBarClick = (label: string | number) => {
-    const clicked = new Date(Number(label));
-    if (Number.isNaN(clicked.getTime())) return;
-
-    const isMonthly = diff > 1095;
-    const from = isMonthly ? startOfMonth(clicked) : clicked;
-    const to = isMonthly ? endOfMonth(clicked) : clicked;
+    const period = barPeriod(label);
+    if (!period) return;
+    const { from, to } = period;
 
     setLoading(true);
     router.push(
@@ -150,15 +206,20 @@ const Keyword = ({
   };
 
   /**
-   * Klik gelembung mencari perkataan itu, mengekalkan semua penapis semasa
+   * Klik bubble perkataan di dalam bubble akan dicari, dengan mengekalkan semua tapisan semasa
    * (dewan, tarikh, umur, parti dan lain-lain) kerana `setSearchParams`
-   * menggabungkan ke dalam URL sedia ada dan hanya menukar kunci yang diberi.
+   * menggabungkan ke dalam URL sedia ada dan hanya menukar keyword yang diberi.
    *
-   * `tepat` dikosongkan dengan sengaja: gelembung ialah satu perkataan, jadi
-   * mengekalkan mod Carian Tepat akan menghasilkan carian frasa tepat yang
-   * pengguna tidak minta. Kunci itu belum wujud di staging (ia datang bersama
-   * tugasan A) dan memadam kunci yang tiada adalah selamat.
+   * `tepat` dikosongkan: bubble ialah satu perkataan, jadi
+   * mod Carian adalah carian Tepat akan menghasilkan carian frasa tepat yang
+   * pengguna minta.
    *
+   * `graf_mula` dan `graf_akhir` juga dikosongkan, atas sebab yang sama
+   * seperti `handleSearch` dalam `keyword-filter.tsx`: pilihan bar graf milik
+   * carian sebelum ini. 
+   *
+   * `page` dikosongkan supaya carian baharu bermula di halaman pertama.
+   
    * `keywordQuery` ditetapkan terus di sini, walaupun effect penyelarasan di
    * bawah akan menetapkannya juga apabila `q` tiba. Ini bukan pertindihan yang
    * sia-sia: `getServerSideProps` perlu satu pusingan ke pelayan, jadi tanpa
@@ -166,11 +227,18 @@ const Keyword = ({
    * Effect itu menguruskan Back dan Forward; baris ini memberi maklum balas
    * serta-merta pada klik.
    */
+
   const handleBubbleSearch = (word: string) => {
     setLoading(true);
     setKeywordQuery(word);
     router.push(
-      `${routes.CARI}${setSearchParams(router.asPath, { q: word, tepat: "" })}`
+      `${routes.CARI}${setSearchParams(router.asPath, {
+        q: word,
+        tepat: "",
+        graf_mula: "",
+        graf_akhir: "",
+        page: "",
+      })}`
     );
   };
 
@@ -222,13 +290,13 @@ const Keyword = ({
   }, [timeseries]);
 
   /**
-   * Selaraskan kotak carian bila `q` dalam URL berubah tanpa komponen ini
-   * dimount semula. `useState` di atas hanya menyemai `keywordQuery` sekali,
-   * jadi tanpa effect ini kotak tertinggal dengan kata kunci lama apabila
-   * pengguna menekan Back atau Forward.
+   * `useState` hanya menetapkan nilai awal `keywordQuery` sekali sahaja.
+   * Jadi, apabila keyword dalam URL berubah (contohnya pengguna tekan Back/Forward),
+   * `keywordQuery` tidak berubah secara automatik.
    *
-   * Hanya bergantung pada `keyword`, jadi ia tidak mengganggu taipan pengguna:
-   * ia berjalan hanya apabila URL benar-benar bertukar.
+   * Gunakan `useEffect` untuk mengemas kini `keywordQuery` supaya kotak carian
+   * sentiasa memaparkan keyword terkini daripada URL.
+   * Effect hanya berjalan apabila `keyword` berubah.
    */
   useEffect(() => {
     setKeywordQuery(keyword ?? "");
@@ -304,7 +372,7 @@ const Keyword = ({
                   isLoading={loading}
                   enableAnimation={!play}
                   onClick={handleBarClick}
-                  interval={diff > 1095 ? "month" : "day"}
+                  interval={monthly ? "month" : "day"}
                   data={{
                     labels: coordinate.date,
                     datasets: [
@@ -312,13 +380,9 @@ const Keyword = ({
                         type: "bar",
                         data: chartEmpty ? dummyFreq : coordinate.freq,
                         label: usedKeyword,
-                        backgroundColor:
-                          theme === "light"
-                            ? COLOR.PRIMARY_H
-                            : COLOR.SECONDARY_H,
-                        borderColor:
-                          theme === "light" ? COLOR.PRIMARY : COLOR.SECONDARY,
-                        borderWidth: 1.5,
+                        backgroundColor: barStyle.backgroundColor,
+                        borderColor: barStyle.borderColor,
+                        borderWidth: barStyle.borderWidth,
                       },
                     ],
                   }}
@@ -326,7 +390,7 @@ const Keyword = ({
                 <Slider
                   className={cn(chartEmpty && "opacity-10", "pt-8")}
                   type="range"
-                  period={diff > 1095 ? "month" : "day"}
+                  period={monthly ? "month" : "day"}
                   value={range}
                   data={timeseries.date}
                   onChange={e => setRange(e)}
@@ -353,6 +417,15 @@ const Keyword = ({
           </SliderProvider>
         </div>
       </Section>
+
+      {/*
+        Scroll target sengaja di jadikan 0 supaya bahagian pada 
+        halaman yang akan dituju secara 
+        automatik apabila pengguna klik pada bar dalam graf.
+        Klik bar graf, halaman akan terus membawa pengguna ke bahagian 
+        keputusan carian, bukan sekadar kekal melihat graf.
+      */}
+      <div ref={resultsRef} className="scroll-mt-20" />
 
       {count > 0 && (
         <>
