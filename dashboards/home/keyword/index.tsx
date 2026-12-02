@@ -121,15 +121,16 @@ const Keyword = ({
     // SEMENTARA: kedua-dua mod cerah dan gelap memakai palet emas, dengan bar
     // terpilih turquoise. Palet biru dan ungu dikekalkan di bawah untuk
     // dipulihkan kemudian.
-    //
-    // Untuk memulihkannya: buang komen pada empat baris itu, buang tiga baris
-    // tetap di bawahnya, dan masukkan semula `resolvedTheme` ke dalam senarai
+
+    // warna bar biru yg asal di prod skrg, klu nak on balik color ni blh uncomment 4 baris ni
+    // dan masukkan semula `resolvedTheme` ke dalam senarai
     // dependency `useMemo` di hujung blok ini.
-    //
     // const light = resolvedTheme === "light";
     // const fill = light ? COLOR.PRIMARY_H : COLOR.SECONDARY_H;
     // const border = light ? COLOR.PRIMARY : COLOR.SECONDARY;
     // const selected = light ? COLOR.PURPLE : COLOR.TURQUOISE;
+
+    //klu nak kembali kepada warna biru blh buang 3 baris ini atau komen
     const fill = COLOR.SECONDARY_H;
     const border = COLOR.SECONDARY;
     const selected = COLOR.TURQUOISE;
