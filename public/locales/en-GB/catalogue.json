@@ -14,8 +14,5 @@
   "draft": "Draft",
   "final": "Verified",
   "pdf_page": "Page {{page}}",
-  "no_entries": "No entries found",
-  "tag": {
-    "oath_ceremony": "Swearing-In Ceremony"
-  }
+  "no_entries": "No entries found"
 }

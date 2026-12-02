@@ -35,7 +35,6 @@ import { useTranslation } from "@hooks/useTranslation";
 import { copyClipboard } from "@lib/helpers";
 import { routes } from "@lib/routes";
 import { Sitting } from "@lib/types";
-import { Tag } from "@components/Tag";
 import NextLink from "next/link";
 import { useState } from "react";
 import CiteButton from "./cite";
@@ -70,7 +69,6 @@ export const MesyuaratDates = ({
   const MesyuaratDateRow = ({ sitting }: { sitting: Sitting }) => {
     const { filename, date, is_final } = sitting;
     const IS_MMS = house === "mms";
-    const IS_OATH = IS_MMS;
     const IS_KK = !IS_MMS && filename.startsWith("kk");
     const IS_DR = !IS_MMS && filename.startsWith("dr");
     const hansard_id = `${
@@ -104,11 +102,6 @@ export const MesyuaratDates = ({
                 &nbsp; {t("draft")}
               </span>
             ))}
-          {IS_OATH && (
-            <Tag variant="primary" mode="pill" size="small" className="w-fit">
-              {t("tag.oath_ceremony")}
-            </Tag>
-          )}
           {
             <NextLink
               href={hansard_id}
