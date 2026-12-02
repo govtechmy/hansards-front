@@ -33,8 +33,11 @@ export function barPeriod(label: unknown): BarPeriod | null {
 
   const month = MONTH_LABEL.exec(label);
   if (month) {
-    const from = new Date(Number(month[1]), Number(month[2]) - 1, 1);
-    if (from.getMonth() !== Number(month[2]) - 1) return null;
+    const year = Number(month[1]);
+    const monthIndex = Number(month[2]) - 1;
+    const from = new Date(year, monthIndex, 1);
+    if (from.getFullYear() !== year || from.getMonth() !== monthIndex)
+      return null;
     return { from, to: endOfMonth(from) };
   }
 
