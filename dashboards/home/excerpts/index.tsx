@@ -9,6 +9,7 @@ import groupBy from "lodash/groupBy";
 import Link from "next/link";
 import Paginator from "@components/Paginator";
 import { setSearchParams } from "@lib/utils";
+import { barPeriod } from "@lib/bar-period";
 import { useRouter } from "next/router";
 import {
   Select,
@@ -49,10 +50,10 @@ const formatGraphDate = (
   language: string
 ) => {
   if (typeof value !== "string") return undefined;
-  const date = new Date(`${value}T00:00:00`);
-  if (Number.isNaN(date.getTime())) return undefined;
+  const period = barPeriod(value);
+  if (!period) return undefined;
 
-  return date.toLocaleDateString(language, {
+  return period.from.toLocaleDateString(language, {
     day: "numeric",
     month: "short",
     year: "numeric",

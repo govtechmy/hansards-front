@@ -286,3 +286,54 @@ test("MP requests use the archive start while preserving explicit dates and grou
     assert.equal(result.props.top_word_freq.tamil, 24);
   }
 });
+
+test("graph dates filter results without changing chart or counter ranges", async () => {
+  const calls = [];
+  const { getServerSideProps } = load("pages/cari/index.tsx", {
+    "@components/Metadata": {},
+    "@dashboards/home/coming-soon": {},
+    "@dashboards/home/keyword": {},
+    "@lib/decorators": { withi18n: (_, handler) => handler },
+    "@lib/related-search": {
+      buildRelatedSearch: () => null,
+      suggestableQuery: () => null,
+    },
+    "@lib/api": {
+      get: async (route, params) => {
+        calls.push({ route, params });
+        if (route === "api/search/") return { data: { count: 1, results: [] } };
+        if (route === "api/search-plot/")
+          return { data: { chart_data: { date: [], freq: [] } } };
+        if (route === "api/search/counter")
+          return { data: { house_counts: {} } };
+        if (route === "api/author/") return { data: [] };
+        return { data: [] };
+      },
+    },
+  });
+
+  await getServerSideProps({
+    query: {
+      q: "minyak",
+      tarikh_mula: "2020-01-01",
+      tarikh_akhir: "2020-12-31",
+      graf_mula: "2024-03-01",
+      graf_akhir: "2024-03-31",
+    },
+  });
+
+  const search = calls.find(call => call.route === "api/search/");
+  const plot = calls.find(call => call.route === "api/search-plot/");
+  const counter = calls.find(call => call.route === "api/search/counter");
+
+  assert.deepEqual(
+    [search.params.start_date, search.params.end_date],
+    ["2024-03-01", "2024-03-31"]
+  );
+  for (const call of [plot, counter]) {
+    assert.deepEqual(
+      [call.params.start_date, call.params.end_date],
+      ["2020-01-01", "2020-12-31"]
+    );
+  }
+});
