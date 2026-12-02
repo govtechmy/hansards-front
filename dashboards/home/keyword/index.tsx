@@ -235,10 +235,10 @@ const Keyword = ({
    *
    * `graf_mula` dan `graf_akhir` juga dikosongkan, atas sebab yang sama
    * seperti `handleSearch` dalam `keyword-filter.tsx`: pilihan bar graf milik
-   * carian sebelum ini. 
+   * carian sebelum ini.
    *
    * `page` dikosongkan supaya carian baharu bermula di halaman pertama.
-   
+
    * `keywordQuery` ditetapkan terus di sini, walaupun effect penyelarasan di
    * bawah akan menetapkannya juga apabila `q` tiba. Ini bukan pertindihan yang
    * sia-sia: `getServerSideProps` perlu satu pusingan ke pelayan, jadi tanpa
@@ -444,10 +444,10 @@ const Keyword = ({
       </Section>
 
       {/*
-        Scroll target sengaja di jadikan 0 supaya bahagian pada 
-        halaman yang akan dituju secara 
+        Scroll target sengaja di jadikan 0 supaya bahagian pada
+        halaman yang akan dituju secara
         automatik apabila pengguna klik pada bar dalam graf.
-        Klik bar graf, halaman akan terus membawa pengguna ke bahagian 
+        Klik bar graf, halaman akan terus membawa pengguna ke bahagian
         keputusan carian, bukan sekadar kekal melihat graf.
       */}
       <div ref={resultsRef} className="scroll-mt-20" />

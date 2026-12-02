@@ -40,9 +40,17 @@ export function barPeriod(label: unknown): BarPeriod | null {
 
   const day = DAY_LABEL.exec(label);
   if (day) {
-    const date = new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3]));
-    // Tolak tarikh mustahil seperti 2024-02-31 (Date akan melimpah ke Mac)
-    if (date.getDate() !== Number(day[3])) return null;
+    const year = Number(day[1]);
+    const month = Number(day[2]) - 1;
+    const dayOfMonth = Number(day[3]);
+    const date = new Date(year, month, dayOfMonth);
+    // Date melimpah untuk bulan/hari tidak sah, jadi semak semua komponennya.
+    if (
+      date.getFullYear() !== year ||
+      date.getMonth() !== month ||
+      date.getDate() !== dayOfMonth
+    )
+      return null;
     return { from: date, to: date };
   }
 
