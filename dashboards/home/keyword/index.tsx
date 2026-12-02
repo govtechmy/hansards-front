@@ -118,10 +118,21 @@ const Keyword = ({
    * dengan `graf_mula` yang berbentuk `"yyyy-MM-dd"`.
    */
   const barStyle = useMemo(() => {
-    const light = resolvedTheme === "light";
-    const fill = light ? COLOR.PRIMARY_H : COLOR.SECONDARY_H;
-    const border = light ? COLOR.PRIMARY : COLOR.SECONDARY;
-    const selected = light ? COLOR.PURPLE : COLOR.TURQUOISE;
+    // SEMENTARA: kedua-dua mod cerah dan gelap memakai palet emas, dengan bar
+    // terpilih turquoise. Palet biru dan ungu dikekalkan di bawah untuk
+    // dipulihkan kemudian.
+    //
+    // Untuk memulihkannya: buang komen pada empat baris itu, buang tiga baris
+    // tetap di bawahnya, dan masukkan semula `resolvedTheme` ke dalam senarai
+    // dependency `useMemo` di hujung blok ini.
+    //
+    // const light = resolvedTheme === "light";
+    // const fill = light ? COLOR.PRIMARY_H : COLOR.SECONDARY_H;
+    // const border = light ? COLOR.PRIMARY : COLOR.SECONDARY;
+    // const selected = light ? COLOR.PURPLE : COLOR.TURQUOISE;
+    const fill = COLOR.SECONDARY_H;
+    const border = COLOR.SECONDARY;
+    const selected = COLOR.TURQUOISE;
 
     // Tiada pilihan, atau carta memaparkan bar dummy: satu nilai mencukupi.
     // Array per-titik di sini akan tidak sepadan panjang dengan `dummyFreq`.
@@ -148,7 +159,9 @@ const Keyword = ({
         isSelected(d) ? 3 : 1.5
       ),
     };
-  }, [chartEmpty, coordinate.date, selectedDate, resolvedTheme]);
+    // `resolvedTheme` tiada di sini kerana warna di atas tidak lagi bergantung
+    // pada tema. Masukkan semula apabila palet biru dan ungu dipulihkan.
+  }, [chartEmpty, coordinate.date, selectedDate]);
 
   /**
    * Selepas klik bar, bawa pengguna ke senarai dokumen yang baru disempitkan.
