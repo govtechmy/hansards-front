@@ -170,7 +170,7 @@ const COMPONENTS: ComponentTranslations = {
     ],
   },
   "dashboards/home/excerpts/index.tsx": {
-    home: ["excerpts", "results_per_page"],
+    home: ["excerpts", "excerpts_on", "results_per_page"],
     enum: ["parlimen", "penggal", "mesyuarat_full"],
     common: ["dewan_rakyat", "dewan_negara"],
   },
