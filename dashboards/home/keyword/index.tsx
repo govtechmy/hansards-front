@@ -303,10 +303,12 @@ const Keyword = ({
   useEffect(() => {
     setLoading(false);
     setRange([0, timeseries.date.length - 1]);
-    if (keyword && ref && ref.current) {
+    // A selected graph period has its own scroll target below the chart.
+    // Do not move back to the chart after the filtered results arrive.
+    if (!selectedDate && keyword && ref.current) {
       ref.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
-  }, [timeseries]);
+  }, [keyword, selectedDate, timeseries]);
 
   /**
    * `useState` hanya menetapkan nilai awal `keywordQuery` sekali sahaja.
