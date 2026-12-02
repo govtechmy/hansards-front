@@ -201,6 +201,24 @@ const Timeseries: FunctionComponent<TimeseriesProps> = ({
             );
             if (!elements.length) return;
             const { index } = elements[0];
+
+            // `intersect: false` memadankan indeks terdekat walaupun klik
+            // jatuh di ruang kosong atau di atas bar berketinggian sifar, jadi
+            // nilai pada indeks itu mesti diperiksa. Tempoh tanpa data tidak
+            // boleh diklik: menapis senarai kepadanya hanya menghasilkan
+            // senarai kosong tanpa sebab yang jelas kepada pengguna.
+            const hasData = (data.datasets ?? []).some(set => {
+              const value = (set.data as unknown[] | undefined)?.[index];
+              if (typeof value === "number") return value > 0;
+              // Dataset boleh juga berbentuk titik {x, y}
+              if (value && typeof value === "object" && "y" in value) {
+                const y = (value as { y: unknown }).y;
+                return typeof y === "number" && y > 0;
+              }
+              return false;
+            });
+            if (!hasData) return;
+
             const label = data.labels?.[index];
             // Label paksi-x boleh jadi apa-apa jenis mengikut tipa ChartData,
             // jadi sempitkan dahulu daripada menghantar nilai yang tak berguna.

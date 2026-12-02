@@ -371,7 +371,11 @@ const Keyword = ({
                   )}
                   isLoading={loading}
                   enableAnimation={!play}
-                  onClick={handleBarClick}
+                  // Bila tiada hasil, carta memaparkan `dummyFreq` rawak pada
+                  // kelegapan rendah di bawah lapisan "tiada hasil". Bar itu
+                  // palsu, jadi jangan sesekali jadikan ia boleh diklik, sama
+                  // seperti serlahan bar terpilih yang juga menjaga `chartEmpty`.
+                  onClick={chartEmpty ? undefined : handleBarClick}
                   interval={monthly ? "month" : "day"}
                   data={{
                     labels: coordinate.date,
