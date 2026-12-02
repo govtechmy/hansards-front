@@ -71,7 +71,12 @@ const Keyword = ({
   const { t } = useTranslation(["home", "demografi", "party"]);
   const router = useRouter();
   const ref = useRef<HTMLDivElement | null>(null);
-  const { theme } = useTheme();
+  // `resolvedTheme`, bukan `theme`: `theme` bernilai "system" sehingga pengguna
+  // menyentuh toggle, dan `pages/_app.tsx` tidak menetapkan `defaultTheme`.
+  // Membandingkan `theme === "light"` akan memberi warna mod gelap pada
+  // paparan cerah untuk setiap kunjungan pertama. `charts/timeseries.tsx` dan
+  // toggle tema kedua-duanya sudah memakai `resolvedTheme`.
+  const { resolvedTheme } = useTheme();
 
   const { q, dewan, tarikh_mula, tarikh_akhir, graf_mula } = query;
   const keyword = q ? String(q) : undefined;
@@ -113,7 +118,7 @@ const Keyword = ({
    * dengan `graf_mula` yang berbentuk `"yyyy-MM-dd"`.
    */
   const barStyle = useMemo(() => {
-    const light = theme === "light";
+    const light = resolvedTheme === "light";
     const fill = light ? COLOR.PRIMARY_H : COLOR.SECONDARY_H;
     const border = light ? COLOR.PRIMARY : COLOR.SECONDARY;
     const selected = light ? COLOR.PURPLE : COLOR.TURQUOISE;
@@ -143,7 +148,7 @@ const Keyword = ({
         isSelected(d) ? 3 : 1.5
       ),
     };
-  }, [chartEmpty, coordinate.date, selectedDate, theme]);
+  }, [chartEmpty, coordinate.date, selectedDate, resolvedTheme]);
 
   /**
    * Selepas klik bar, bawa pengguna ke senarai dokumen yang baru disempitkan.
