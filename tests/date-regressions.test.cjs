@@ -290,6 +290,7 @@ test("MP requests use the archive start while preserving explicit dates and grou
 test("graph dates filter results without changing chart or counter ranges", async () => {
   const calls = [];
   const { getServerSideProps } = load("pages/cari/index.tsx", {
+    "@dashboards/home/layout": {},
     "@components/Metadata": {},
     "@dashboards/home/coming-soon": {},
     "@dashboards/home/keyword": {},
