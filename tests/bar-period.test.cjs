@@ -72,10 +72,13 @@ test("barPeriod rejects dates that do not exist", () => {
   assert.equal(barPeriod("2024-02-31"), null);
   assert.equal(barPeriod("2023-02-29"), null);
   assert.equal(barPeriod("2024-04-31"), null);
+  assert.equal(barPeriod("2024-13-01"), null);
+  assert.equal(barPeriod("2024-00-31"), null);
 
   // Tanpa pengawal `getMonth`, bulan ini melimpah ke tahun jiran
   assert.equal(barPeriod("2024-13"), null);
   assert.equal(barPeriod("2024-00"), null);
+  assert.equal(barPeriod("0000-01"), null);
 });
 
 test("barPeriod rejects labels that are not a recognised date", () => {

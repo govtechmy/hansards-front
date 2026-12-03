@@ -71,7 +71,12 @@ const Keyword = ({
   const { t } = useTranslation(["home", "demografi", "party"]);
   const router = useRouter();
   const ref = useRef<HTMLDivElement | null>(null);
-  const { theme } = useTheme();
+  // `resolvedTheme`, bukan `theme`: `theme` bernilai "system" sehingga pengguna
+  // menyentuh toggle, dan `pages/_app.tsx` tidak menetapkan `defaultTheme`.
+  // Membandingkan `theme === "light"` akan memberi warna mod gelap pada
+  // paparan cerah untuk setiap kunjungan pertama. `charts/timeseries.tsx` dan
+  // toggle tema kedua-duanya sudah memakai `resolvedTheme`.
+  const { resolvedTheme } = useTheme();
 
   const { q, dewan, tarikh_mula, tarikh_akhir, graf_mula } = query;
   const keyword = q ? String(q) : undefined;
@@ -113,10 +118,22 @@ const Keyword = ({
    * dengan `graf_mula` yang berbentuk `"yyyy-MM-dd"`.
    */
   const barStyle = useMemo(() => {
-    const light = theme === "light";
-    const fill = light ? COLOR.PRIMARY_H : COLOR.SECONDARY_H;
-    const border = light ? COLOR.PRIMARY : COLOR.SECONDARY;
-    const selected = light ? COLOR.PURPLE : COLOR.TURQUOISE;
+    // SEMENTARA: kedua-dua mod cerah dan gelap memakai palet emas, dengan bar
+    // terpilih turquoise. Palet biru dan ungu dikekalkan di bawah untuk
+    // dipulihkan kemudian.
+
+    // warna bar biru yg asal di prod skrg, klu nak on balik color ni blh uncomment 4 baris ni
+    // dan masukkan semula `resolvedTheme` ke dalam senarai
+    // dependency `useMemo` di hujung blok ini.
+    // const light = resolvedTheme === "light";
+    // const fill = light ? COLOR.PRIMARY_H : COLOR.SECONDARY_H;
+    // const border = light ? COLOR.PRIMARY : COLOR.SECONDARY;
+    // const selected = light ? COLOR.PURPLE : COLOR.TURQUOISE;
+
+    //klu nak kembali kepada warna biru blh buang 3 baris ini atau komen
+    const fill = COLOR.SECONDARY_H;
+    const border = COLOR.SECONDARY;
+    const selected = COLOR.TURQUOISE;
 
     // Tiada pilihan, atau carta memaparkan bar dummy: satu nilai mencukupi.
     // Array per-titik di sini akan tidak sepadan panjang dengan `dummyFreq`.
@@ -143,7 +160,9 @@ const Keyword = ({
         isSelected(d) ? 3 : 1.5
       ),
     };
-  }, [chartEmpty, coordinate.date, selectedDate, theme]);
+    // `resolvedTheme` tiada di sini kerana warna di atas tidak lagi bergantung
+    // pada tema. Masukkan semula apabila palet biru dan ungu dipulihkan.
+  }, [chartEmpty, coordinate.date, selectedDate]);
 
   /**
    * Selepas klik bar, bawa pengguna ke senarai dokumen yang baru disempitkan.
@@ -216,10 +235,10 @@ const Keyword = ({
    *
    * `graf_mula` dan `graf_akhir` juga dikosongkan, atas sebab yang sama
    * seperti `handleSearch` dalam `keyword-filter.tsx`: pilihan bar graf milik
-   * carian sebelum ini. 
+   * carian sebelum ini.
    *
    * `page` dikosongkan supaya carian baharu bermula di halaman pertama.
-   
+
    * `keywordQuery` ditetapkan terus di sini, walaupun effect penyelarasan di
    * bawah akan menetapkannya juga apabila `q` tiba. Ini bukan pertindihan yang
    * sia-sia: `getServerSideProps` perlu satu pusingan ke pelayan, jadi tanpa
@@ -284,10 +303,12 @@ const Keyword = ({
   useEffect(() => {
     setLoading(false);
     setRange([0, timeseries.date.length - 1]);
-    if (keyword && ref && ref.current) {
+    // A selected graph period has its own scroll target below the chart.
+    // Do not move back to the chart after the filtered results arrive.
+    if (!selectedDate && keyword && ref.current) {
       ref.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
-  }, [timeseries]);
+  }, [keyword, selectedDate, timeseries]);
 
   /**
    * `useState` hanya menetapkan nilai awal `keywordQuery` sekali sahaja.
@@ -371,7 +392,11 @@ const Keyword = ({
                   )}
                   isLoading={loading}
                   enableAnimation={!play}
-                  onClick={handleBarClick}
+                  // Bila tiada hasil, carta memaparkan `dummyFreq` rawak pada
+                  // kelegapan rendah di bawah lapisan "tiada hasil". Bar itu
+                  // palsu, jadi jangan sesekali jadikan ia boleh diklik, sama
+                  // seperti serlahan bar terpilih yang juga menjaga `chartEmpty`.
+                  onClick={chartEmpty ? undefined : handleBarClick}
                   interval={monthly ? "month" : "day"}
                   data={{
                     labels: coordinate.date,
@@ -419,10 +444,10 @@ const Keyword = ({
       </Section>
 
       {/*
-        Scroll target sengaja di jadikan 0 supaya bahagian pada 
-        halaman yang akan dituju secara 
+        Scroll target sengaja di jadikan 0 supaya bahagian pada
+        halaman yang akan dituju secara
         automatik apabila pengguna klik pada bar dalam graf.
-        Klik bar graf, halaman akan terus membawa pengguna ke bahagian 
+        Klik bar graf, halaman akan terus membawa pengguna ke bahagian
         keputusan carian, bukan sekadar kekal melihat graf.
       */}
       <div ref={resultsRef} className="scroll-mt-20" />

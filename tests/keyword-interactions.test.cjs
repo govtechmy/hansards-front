@@ -1,0 +1,57 @@
+const assert = require("node:assert/strict");
+const { readFileSync } = require("node:fs");
+const { resolve } = require("node:path");
+const { test } = require("node:test");
+
+const read = file => readFileSync(resolve(__dirname, "..", file), "utf8");
+
+const keywordSource = read("dashboards/home/keyword/index.tsx");
+const excerptsSource = read("dashboards/home/excerpts/index.tsx");
+const timeseriesSource = read("charts/timeseries.tsx");
+const bubbleSource = read("charts/bubble-cloud.tsx");
+
+test("keyword bar clicks preserve filters and select the bar period", () => {
+  assert.ok(
+    keywordSource.includes("const handleBarClick = (label: string | number)")
+  );
+  assert.ok(keywordSource.includes('graf_mula: format(from, "yyyy-MM-dd")'));
+  assert.ok(keywordSource.includes('graf_akhir: format(to, "yyyy-MM-dd")'));
+  assert.ok(keywordSource.includes('page: ""'));
+  assert.ok(
+    keywordSource.includes("onClick={chartEmpty ? undefined : handleBarClick}")
+  );
+});
+
+test("selected graph periods scroll to results without snapping back to the chart", () => {
+  assert.ok(keywordSource.includes("if (!selectedDate) return;"));
+  assert.ok(
+    keywordSource.includes("if (!selectedDate && keyword && ref.current) {")
+  );
+  assert.ok(
+    keywordSource.includes('ref.current.scrollIntoView({ behavior: "smooth"')
+  );
+});
+
+test("excerpt headings include the selected graph date range", () => {
+  assert.ok(excerptsSource.includes("const graphStartDate = formatGraphDate"));
+  assert.ok(excerptsSource.includes("graphEndDate !== graphStartDate"));
+  assert.ok(
+    excerptsSource.includes('t("home:excerpts_on", { count, date: graphDate })')
+  );
+});
+
+test("chart clicks ignore empty periods and pass the selected label", () => {
+  assert.ok(timeseriesSource.includes("getElementsAtEventForMode"));
+  assert.ok(timeseriesSource.includes("{ intersect: false }"));
+  assert.ok(timeseriesSource.includes("if (!hasData) return;"));
+  assert.ok(timeseriesSource.includes("onClick(label, index)"));
+});
+
+test("clickable bubbles support Enter and Space activation", () => {
+  assert.ok(
+    bubbleSource.includes('role={node.depth > 0 ? "button" : undefined}')
+  );
+  assert.ok(bubbleSource.includes("tabIndex={node.depth > 0 ? 0 : undefined}"));
+  assert.ok(bubbleSource.includes('e.key === "Enter" || e.key === " "'));
+  assert.ok(bubbleSource.includes("e.preventDefault()"));
+});
