@@ -57,7 +57,6 @@ export function AnalyticsProvider({
       "app",
       {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${process.env.POST_TOKEN}`,
       }
     )
       .then(

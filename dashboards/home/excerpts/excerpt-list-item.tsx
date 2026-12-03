@@ -11,7 +11,8 @@ export type Excerpt = {
     date: string;
     term: number;
     session: number;
-    meeting: number;
+    /** `null` untuk sitting MMS, yang tiada nombor mesyuarat */
+    meeting: number | null;
     house?: number;
   };
 };
@@ -79,6 +80,8 @@ const ExcerptListItem = ({
     0: "dewan-rakyat",
     1: "dewan-negara",
     2: "kamar-khas",
+    // Tanpa ini pautan petikan MMS menjadi `hansard/undefined/...`
+    3: "majlis-mengangkat-sumpah",
   };
 
   const houseDewan =
