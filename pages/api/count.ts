@@ -18,13 +18,12 @@ export default async function handler(
   const { GET_COUNTS, GET_TOKEN, POST_DL, POST_SHARE, POST_TOKEN } =
     process.env;
 
-  if (!POST_TOKEN) {
-    return res
-      .status(400)
-      .json({ message: "Tinybird POST_TOKEN was not configured" });
-  }
-
   if (req.method === "POST") {
+    if (!POST_TOKEN) {
+      return res
+        .status(400)
+        .json({ message: "Tinybird POST_TOKEN was not configured" });
+    }
     const { event } = req.query;
     const name =
       event === "download" ? POST_DL : event === "share" ? POST_SHARE : "";
@@ -38,15 +37,20 @@ export default async function handler(
       }
     )
       .then(({ data }) => res.status(200).json(data))
-      .catch(error => res.status(500).json(error));
+      .catch(() => res.status(500).json({ message: "POST request failed" }));
   } else if (req.method === "GET") {
+    if (!GET_COUNTS || !GET_TOKEN) return res.status(200).json({});
+
     return await get(
       `/pipes/${GET_COUNTS}.json`,
       {
         id: req.query.id,
-        token: GET_TOKEN,
       },
-      "https://api.us-east.tinybird.co/v0/"
+      "https://api.us-east.tinybird.co/v0/",
+      {
+        headers: { Authorization: `Bearer ${GET_TOKEN}` },
+        timeout: 4000,
+      }
     )
       .then(
         ({ data }: { data: { data: { type: string; counts: number }[] } }) =>
@@ -60,7 +64,11 @@ export default async function handler(
             )
           )
       )
-      .catch(() => res.status(500).json({ message: "GET request failed" }));
+      .catch(error => {
+        console.warn("Analytics counts unavailable", error.response?.status);
+        // Missing counts stay hidden; an analytics outage must not break the page.
+        return res.status(200).json({});
+      });
   } else {
     res.setHeader("Allow", ["GET", "POST"]);
     return res.status(405).end(`Method ${req.method} Not Allowed`);
