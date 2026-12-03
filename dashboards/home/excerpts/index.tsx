@@ -41,7 +41,8 @@ interface FlatSitting {
   date: string;
   term: number;
   session: number;
-  meeting: number;
+  /** `null` untuk sitting MMS, yang tiada nombor mesyuarat */
+  meeting: number | null;
   house: number;
 }
 
@@ -91,7 +92,7 @@ const Excerpts = ({
   const DEWAN_TAG: Record<
     string,
     {
-      variant: "primary" | "warning" | "success";
+      variant: "default" | "primary" | "warning" | "success";
       className: string;
       label: string;
     }
@@ -111,13 +112,54 @@ const Excerpts = ({
       className: "border-[#15803D33] !text-body-xs font-normal text-[#15803D]",
       label: t("enum:kamar-khas"),
     },
+    // Teal (#0F766E), dipilih Liza supaya berbeza daripada tiga tag dewan.
+    // Sama seperti `data-catalogue/hansard/hansard.tsx`. `Tag` tiada variasi
+    // teal, jadi `default` dipakai dan warnanya ditindih.
+    //
+    // Hex, bukan `teal-700`: preset `@govtechmy/myds-style` menggantikan palet
+    // lalai Tailwind, jadi skala `teal` tiada dan kelas itu tidak menjana CSS.
+    // Latar separa lut supaya serasi dengan mod gelap, dan teks dicerahkan
+    // kepada teal-300 (#5EEAD4) pada mod gelap.
+    "majlis-mengangkat-sumpah": {
+      variant: "default",
+      className:
+        "border-[#0F766E33] bg-[#0F766E1A] !text-body-xs font-normal text-[#0F766E] dark:text-[#5EEAD4]",
+      label: t("enum:majlis-mengangkat-sumpah"),
+    },
   };
 
+  // Tanpa kod 3, `dewanKey` jatuh kepada parameter URL `dewan` ("semua"), lalu
+  // tag tidak keluar dan pautan menjadi `hansard/semua/...` yang tidak wujud
   const HOUSE_TO_DEWAN: Record<number, string> = {
     0: "dewan-rakyat",
     1: "dewan-negara",
     2: "kamar-khas",
+    3: "majlis-mengangkat-sumpah",
   };
+
+  /**
+   * "Parlimen ke-15 / Penggal ke-5 / Mesyuarat Pertama".
+   *
+   * Sitting MMS tiada nombor mesyuarat (API menetapkannya `null`), dan
+   * `mesyuarat_full` membina `$t(n, {"context": {{n}} })`, yang menjadi JSON
+   * tidak sah bila `n` kosong lalu terpapar sebagai teks mentah. Segmen itu
+   * ditinggalkan. `!= null` dan bukan semakan benar/palsu kerana `0` ialah
+   * mesyuarat sah ("Khas").
+   */
+  const sittingLabel = (s: {
+    term: number;
+    session: number;
+    meeting?: number | null;
+  }) =>
+    [
+      t("parlimen", { ordinal: true, count: s.term }),
+      t("penggal", { ordinal: true, count: s.session }),
+      s.meeting != null
+        ? t("mesyuarat_full", { ordinal: true, n: s.meeting })
+        : null,
+    ]
+      .filter(Boolean)
+      .join(" / ");
 
   if (variant === "compact") {
     const flatExcerpts = (excerpts ?? []) as FlatSitting[];
@@ -156,16 +198,7 @@ const Excerpts = ({
 
                       <div className="relative flex flex-col justify-center gap-2">
                         <p className="font-semibold sm:group-hover:underline">
-                          {`${t("parlimen", {
-                            ordinal: true,
-                            count: sitting.term,
-                          })} / ${t("penggal", {
-                            ordinal: true,
-                            count: sitting.session,
-                          })} / ${t("mesyuarat_full", {
-                            ordinal: true,
-                            n: sitting.meeting,
-                          })}`}
+                          {sittingLabel(sitting)}
                         </p>
 
                         {name && (
@@ -259,7 +292,13 @@ const Excerpts = ({
                   key={date}
                   className="flex flex-col gap-3 py-4.5 first:pt-0 sm:gap-6 sm:py-6 lg:flex-row"
                 >
-                  <div className="top-16 flex shrink-0 items-center lg:sticky lg:h-24 lg:max-w-md">
+                  {/* Lebar tetap pada lg, bukan mengikut kandungan: dahulu lajur
+                      ini hanya dihadkan `max-w-md`, jadi baris yang berlabel
+                      "Mesyuarat Ketiga" lebar manakala baris MMS (tanpa label itu)
+                      sempit, dan kotak petikan bermula pada kedudukan berbeza.
+                      28rem sama dengan had lama, jadi baris yang sudah selebar itu
+                      tidak berubah dan tiada baris baharu yang terpaksa bersambung. */}
+                  <div className="top-16 flex shrink-0 items-center lg:sticky lg:h-24 lg:w-[28rem]">
                     <Link
                       href={`hansard/${dewanKey}/${sitting.date}?search=${encodeURIComponent(searchedKeyword)}`}
                       className="group flex items-center gap-3 sm:gap-4.5"
@@ -301,16 +340,7 @@ const Excerpts = ({
                         </Tag> */}
                         </div>
                         <p className="flex gap-1 text-body-xs text-txt-black-700 sm:text-body-sm">
-                          {`${t("parlimen", {
-                            ordinal: true,
-                            count: sitting.term,
-                          })} / ${t("penggal", {
-                            ordinal: true,
-                            count: sitting.session,
-                          })} / ${t("mesyuarat_full", {
-                            ordinal: true,
-                            n: sitting.meeting,
-                          })}`}
+                          {sittingLabel(sitting)}
                         </p>
                         {dewanKey && DEWAN_TAG[dewanKey] && (
                           <div>

@@ -159,7 +159,7 @@ const Hansard = ({
   const DEWAN_TAG: Record<
     string,
     {
-      variant: "primary" | "warning" | "success";
+      variant: "default" | "primary" | "warning" | "success";
       className: string;
       label: string;
     }
@@ -179,9 +179,12 @@ const Hansard = ({
       className: "border-[#15803D33] !text-body-xs font-normal text-[#15803D]",
       label: t("enum:kamar-khas"),
     },
+    // Teal (#0F766E), sama seperti `dashboards/home/excerpts/index.tsx`. Guna
+    // hex kerana skala `teal` tiada dalam palet preset MYDS.
     "majlis-mengangkat-sumpah": {
-      variant: "warning",
-      className: "border-[#A1620733] !text-body-xs font-normal text-[#A16207]",
+      variant: "default",
+      className:
+        "border-[#0F766E33] bg-[#0F766E1A] !text-body-xs font-normal text-[#0F766E] dark:text-[#5EEAD4]",
       label: t("enum:majlis-mengangkat-sumpah"),
     },
   };
