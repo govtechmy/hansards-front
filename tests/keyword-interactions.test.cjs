@@ -9,6 +9,7 @@ const keywordSource = read("dashboards/home/keyword/index.tsx");
 const excerptsSource = read("dashboards/home/excerpts/index.tsx");
 const timeseriesSource = read("charts/timeseries.tsx");
 const bubbleSource = read("charts/bubble-cloud.tsx");
+const highlightSource = read("data-catalogue/hansard/search/highlight.tsx");
 
 test("keyword bar clicks preserve filters and select the bar period", () => {
   assert.ok(
@@ -54,4 +55,9 @@ test("clickable bubbles support Enter and Space activation", () => {
   assert.ok(bubbleSource.includes("tabIndex={node.depth > 0 ? 0 : undefined}"));
   assert.ok(bubbleSource.includes('e.key === "Enter" || e.key === " "'));
   assert.ok(bubbleSource.includes("e.preventDefault()"));
+});
+
+test("highlighted text uses a key on the mapped fragment", () => {
+  assert.ok(highlightSource.includes("import { Fragment, useContext"));
+  assert.ok(highlightSource.includes("<Fragment key={i}>"));
 });
