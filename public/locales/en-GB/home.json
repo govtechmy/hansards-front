@@ -32,6 +32,7 @@
   "most_spoken_words": "{{ name }}'s most spoken words",
   "start_search": "Start searching above",
   "excerpts": "{{ count }} Excerpts References",
+  "excerpts_on": "{{ count }} Excerpts References on {{ date }}",
   "results_per_page": "Results per page",
   "load_more": "Load more",
   "see_all": "Showing {{ count }} of {{ total }} results",

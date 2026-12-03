@@ -9,6 +9,7 @@ import groupBy from "lodash/groupBy";
 import Link from "next/link";
 import Paginator from "@components/Paginator";
 import { setSearchParams } from "@lib/utils";
+import { barPeriod } from "@lib/bar-period";
 import { useRouter } from "next/router";
 import {
   Select,
@@ -44,6 +45,21 @@ interface FlatSitting {
   house: number;
 }
 
+const formatGraphDate = (
+  value: string | string[] | undefined,
+  language: string
+) => {
+  if (typeof value !== "string") return undefined;
+  const period = barPeriod(value);
+  if (!period) return undefined;
+
+  return period.from.toLocaleDateString(language, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+};
+
 const Excerpts = ({
   count,
   excerpts,
@@ -54,7 +70,17 @@ const Excerpts = ({
   keyword,
 }: ExcerptsProps) => {
   const { t, i18n } = useTranslation(["enum", "home"]);
-  const { q, dewan, page, page_size } = query;
+  const { q, dewan, page, page_size, graf_mula, graf_akhir } = query;
+  const graphStartDate = formatGraphDate(graf_mula, i18n.language);
+  const graphEndDate = formatGraphDate(graf_akhir, i18n.language);
+  const graphDate = graphStartDate
+    ? graphEndDate && graphEndDate !== graphStartDate
+      ? `${graphStartDate} – ${graphEndDate}`
+      : graphStartDate
+    : undefined;
+  const referenceHeading = graphDate
+    ? t("home:excerpts_on", { count, date: graphDate })
+    : t("home:excerpts", { count });
   // The links below must carry the word that was really searched, which can
   // differ from `q` when the backend corrected a misspelling
   const searchedKeyword = keyword ?? String(q);
@@ -108,7 +134,7 @@ const Excerpts = ({
     return (
       <>
         <Section className="space-y-6 lg:space-y-8">
-          <h2 className="header">{t("home:excerpts", { count: count })}</h2>
+          <h2 className="header">{referenceHeading}</h2>
           <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
             {flatExcerpts.map(sitting => {
               const dewanKey =
@@ -221,7 +247,7 @@ const Excerpts = ({
     return (
       <>
         <Section className="space-y-6 lg:space-y-8">
-          <h2 className="header">{t("home:excerpts", { count: count })}</h2>
+          <h2 className="header">{referenceHeading}</h2>
           <ul className="flex flex-col divide-otl-gray-200 sm:divide-y">
             {Object.keys(excerptsByDate).map(date => {
               const excerpt = excerptsByDate[date];

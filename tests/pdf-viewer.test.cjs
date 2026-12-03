@@ -139,6 +139,18 @@ test("speech clicks preserve the inner transcript position", () => {
   assert.match(source, /transcript\.scrollTop = scrollTop/);
 });
 
+test("opening split view preserves the hash target position", () => {
+  const source = readFileSync(
+    resolve(__dirname, "../data-catalogue/hansard/hansard.tsx"),
+    "utf8"
+  );
+  assert.match(
+    source,
+    /const targetTop = target\?\.getBoundingClientRect\(\)\.top/
+  );
+  assert.match(source, /target\.getBoundingClientRect\(\)\.top - targetTop/);
+});
+
 test("search navigation scrolls the nearest overflow container", () => {
   const source = readFileSync(
     resolve(__dirname, "../data-catalogue/hansard/search/context.tsx"),
@@ -244,6 +256,84 @@ test("failed PDF loads retry on reopening and redraw errors become visible", asy
   assert.doesNotMatch(failed.props.children[1].props.className, /opacity-0/);
 });
 
+test("PDF route resolves MMS to its own folder and keeps the other houses", async () => {
+  const calls = [];
+  const axios = {
+    get: async (...args) => {
+      calls.push(args);
+      return { status: 200, headers: {}, data: new PassThrough() };
+    },
+    isAxiosError: () => false,
+  };
+  // Folder sebenar datang daripada `getHansardPrefix`, jadi muatkan modul
+  // sebenar supaya ujian ini gagal kalau pemetaan folder berubah.
+  const downloads = load("lib/downloads.ts", {
+    "src/config/app.config": { appConfig: { downloadUrl: "/downloads" } },
+  });
+  const handler = load("pages/api/pdf.ts", {
+    axios,
+    "@lib/downloads": downloads,
+  }).default;
+  function response() {
+    const res = new PassThrough();
+    res.headers = {};
+    res.setHeader = (key, value) => {
+      res.headers[key] = value;
+    };
+    res.status = value => {
+      res.statusCode = value;
+      return res;
+    };
+    res.resume();
+    return res;
+  }
+
+  const expected = {
+    "mms_2026-09-29": "/downloads/majlismengangkatsumpah/mms_2026-09-29.pdf",
+    "dr_2024-11-05": "/downloads/dewanrakyat/dr_2024-11-05.pdf",
+    "dn_2024-11-05": "/downloads/dewannegara/dn_2024-11-05.pdf",
+    "kk_2024-11-05": "/downloads/kamarkhas/kk_2024-11-05.pdf",
+  };
+  for (const [filename, url] of Object.entries(expected)) {
+    calls.length = 0;
+    const res = response();
+    await handler({ method: "GET", query: { filename }, headers: {} }, res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(calls[0][0], url);
+  }
+
+  // Awalan yang menyerupai MMS tetapi tidak sah mesti tetap ditolak, termasuk
+  // percubaan melintasi laluan.
+  for (const filename of [
+    "mms_2026-9-29",
+    "mms-2026-09-29",
+    "mmsx_2026-09-29",
+    "../mms_2026-09-29",
+    "mms_2026-09-29/../../secret",
+  ]) {
+    calls.length = 0;
+    const res = response();
+    await handler({ method: "GET", query: { filename }, headers: {} }, res);
+    assert.equal(res.statusCode, 400);
+    assert.equal(calls.length, 0);
+  }
+});
+
+test("MMS catalogue scrolls to the hash section once it exists", () => {
+  const source = readFileSync(
+    resolve(__dirname, "../data-catalogue/mms.tsx"),
+    "utf8"
+  );
+  // Hash awal dibaca, bukan hanya klik sidebar
+  assert.match(source, /window\.location\.hash\.replace/);
+  // Seksyen ditunggu sampai ada, bukan dengan kelewatan tetap
+  assert.match(source, /new MutationObserver/);
+  // Hash yang berubah kemudian turut dilayan, dan pendengar dibersihkan
+  assert.match(source, /addEventListener\("hashchange"/);
+  assert.match(source, /removeEventListener\("hashchange"/);
+  assert.match(source, /observer\?\.disconnect\(\)/);
+});
+
 test("PDF route rejects arbitrary paths and methods, and streams byte ranges", async () => {
   let call;
   const stream = new PassThrough();
@@ -314,7 +404,10 @@ test("opening follows the hash and conversation clicks update the controlled PDF
   let resetCalls = 0;
   let desktop = true;
   let stateIndex = 0;
-  const target = { closest: () => ({ dataset: { pdfPage: "62" } }) };
+  const target = {
+    closest: () => ({ dataset: { pdfPage: "62" } }),
+    getBoundingClientRect: () => ({ top: 100 }),
+  };
   const stub = new Proxy(
     {},
     { get: (_, name) => (name === "__esModule" ? true : String(name)) }
@@ -337,6 +430,13 @@ test("opening follows the hash and conversation clicks update the controlled PDF
       "@hooks/useMediaQuery": { useMediaQuery: () => desktop },
       "@hooks/useAnalytics": { useAnalytics: () => ({ counts: {} }) },
       "@hooks/useDownload": { useDownload: () => ({}) },
+      "@lib/catalogue-links": {
+        buildCatalogueLinks: () => ({
+          parlimen_link: "",
+          penggal_link: "",
+          mesyuarat_link: null,
+        }),
+      },
       "@lib/helpers": {
         cn: (...values) => values.filter(Boolean).join(" "),
         numFormat: String,
