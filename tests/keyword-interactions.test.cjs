@@ -10,6 +10,7 @@ const excerptsSource = read("dashboards/home/excerpts/index.tsx");
 const timeseriesSource = read("charts/timeseries.tsx");
 const bubbleSource = read("charts/bubble-cloud.tsx");
 const highlightSource = read("data-catalogue/hansard/search/highlight.tsx");
+const paginatorSource = read("components/Paginator/index.tsx");
 
 test("keyword bar clicks preserve filters and select the bar period", () => {
   assert.ok(
@@ -60,4 +61,9 @@ test("clickable bubbles support Enter and Space activation", () => {
 test("highlighted text uses a key on the mapped fragment", () => {
   assert.ok(highlightSource.includes("import { Fragment, useContext"));
   assert.ok(highlightSource.includes("<Fragment key={i}>"));
+});
+
+test("pagination items keep duplicate ellipses on unique keys", () => {
+  assert.ok(paginatorSource.includes("visiblePages?.map((page, i)"));
+  assert.ok(paginatorSource.includes("key={`${page}-${i}`}"));
 });

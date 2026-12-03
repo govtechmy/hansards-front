@@ -44,8 +44,8 @@ export default function Paginator({
           />
         </PaginationItem>
 
-        {visiblePages?.map(page => (
-          <PaginationItem key={page} className="max-sm:*:size-9">
+        {visiblePages?.map((page, i) => (
+          <PaginationItem key={`${page}-${i}`} className="max-sm:*:size-9">
             {page === "..." ? (
               <PaginationEllipsis />
             ) : (
