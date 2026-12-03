@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo } from "react";
+import { Fragment, useContext, useEffect, useMemo } from "react";
 import { SearchContext, SearchEventContext } from "./context";
 import { getMatchText } from "./match-text";
 import { Remarkable } from "remarkable";
@@ -36,10 +36,9 @@ export function highlightKeyword(text: string, id: string) {
           const isHighlighted = matchId === activeId;
 
           return i < matchData.slices.length ? (
-            <>
+            <Fragment key={i}>
               {speech}
               <mark
-                key={i}
                 id={matchId}
                 className={
                   isHighlighted
@@ -49,7 +48,7 @@ export function highlightKeyword(text: string, id: string) {
               >
                 {matchData.matches[i]}
               </mark>
-            </>
+            </Fragment>
           ) : (
             speech
           );
