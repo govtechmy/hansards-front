@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { generateDownloadLink } from "@lib/downloads";
+import { DownloadHouse, generateDownloadLink } from "@lib/downloads";
 import { useAnalytics } from "@hooks/useAnalytics";
 
 /**
@@ -10,6 +10,7 @@ import { useAnalytics } from "@hooks/useAnalytics";
 export interface UseDownloadOptions {
   filename: string; // base filename without extension
   analyticsId: string; // hansard_id or similar analytics key
+  house?: DownloadHouse; // set for MMS; other houses are derived from the filename
 }
 
 export interface UseDownloadApi {
@@ -19,16 +20,17 @@ export interface UseDownloadApi {
 export const useDownload = ({
   filename,
   analyticsId,
+  house,
 }: UseDownloadOptions): UseDownloadApi => {
   const { download: trackDownload } = useAnalytics(analyticsId);
 
   const download = useCallback(
     (ext: "pdf" | "csv") => {
       if (!filename) return;
-      generateDownloadLink(filename, ext);
+      generateDownloadLink(filename, ext, house);
       trackDownload(ext);
     },
-    [filename, trackDownload]
+    [filename, house, trackDownload]
   );
 
   return { download };

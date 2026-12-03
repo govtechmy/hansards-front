@@ -15,16 +15,25 @@ export default async function handler(
   const { filename } = req.query;
   if (
     typeof filename !== "string" ||
-    !/^(?:dr|dn|kk)_\d{4}-\d{2}-\d{2}$/.test(filename)
+    !/^(?:dr|dn|kk|mms)_\d{4}-\d{2}-\d{2}$/.test(filename)
   ) {
     return res.status(400).end("Invalid PDF filename");
   }
+  // MMS disimpan dalam folder `majlismengangkatsumpah`, dan `getHansardPrefix`
+  // awalan nama fail berdasarkan metadata API. Nama fail yang ada, tetapi
+  // awalannya sudah disahkan oleh regex di atas, jadi house dihantar eksplisit.
+  const house = filename.startsWith("mms_")
+    ? "majlis-mengangkat-sumpah"
+    : undefined;
   try {
-    const upstream = await axios.get(buildDownloadPath(filename, "pdf"), {
-      responseType: "stream",
-      timeout: 30000,
-      headers: req.headers.range ? { Range: req.headers.range } : {},
-    });
+    const upstream = await axios.get(
+      buildDownloadPath(filename, "pdf", house),
+      {
+        responseType: "stream",
+        timeout: 30000,
+        headers: req.headers.range ? { Range: req.headers.range } : {},
+      }
+    );
     res.status(upstream.status);
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", "inline");
