@@ -51,11 +51,14 @@ import { useDownload } from "@hooks/useDownload";
 interface MesyuaratDatesProps {
   onClick?: () => void;
   sitting_list: Sitting[];
+  /** "mms" untuk tab Majlis Mengangkat Sumpah; awalan fail MMS belum diketahui, jadi dewan tidak boleh ditentukan daripada nama fail */
+  house?: "mms";
 }
 
 export const MesyuaratDates = ({
   onClick,
   sitting_list,
+  house,
 }: MesyuaratDatesProps) => {
   const { t, i18n } = useTranslation(["catalogue", "enum", "hansard"]);
   const isDesktop = useMediaQuery("(min-width: 768px)");
@@ -65,14 +68,22 @@ export const MesyuaratDates = ({
 
   const MesyuaratDateRow = ({ sitting }: { sitting: Sitting }) => {
     const { filename, date, is_final } = sitting;
-    const IS_KK = filename.startsWith("kk");
-    const IS_DR = filename.startsWith("dr");
+    const IS_MMS = house === "mms";
+    const IS_KK = !IS_MMS && filename.startsWith("kk");
+    const IS_DR = !IS_MMS && filename.startsWith("dr");
     const hansard_id = `${
-      IS_KK ? routes.HANSARD_KK : IS_DR ? routes.HANSARD_DR : routes.HANSARD_DN
+      IS_MMS
+        ? routes.HANSARD_MMS
+        : IS_KK
+          ? routes.HANSARD_KK
+          : IS_DR
+            ? routes.HANSARD_DR
+            : routes.HANSARD_DN
     }/${date}`;
     const { download: handleDownload } = useDownload({
       filename,
       analyticsId: hansard_id,
+      house: IS_MMS ? "majlis-mengangkat-sumpah" : undefined,
     });
 
     return (
@@ -113,7 +124,7 @@ export const MesyuaratDates = ({
               <CiteButton
                 date={date}
                 hansard_id={hansard_id}
-                dewan={IS_KK ? "KK" : IS_DR ? "DR" : "DN"}
+                dewan={IS_MMS ? "MMS" : IS_KK ? "KK" : IS_DR ? "DR" : "DN"}
                 trigger={onClick => (
                   <Link
                     primary
@@ -180,8 +191,11 @@ export const MesyuaratDates = ({
 
   return (
     <div className="mx-auto grid w-full grid-cols-1 gap-4 max-md:overflow-auto max-md:p-4 md:grid-cols-2 lg:grid-cols-3">
-      {sitting_list.map((sitting, i) => (
-        <MesyuaratDateRow sitting={sitting} key={i} />
+      {sitting_list.map(sitting => (
+        <MesyuaratDateRow
+          sitting={sitting}
+          key={`${sitting.date}-${sitting.filename}`}
+        />
       ))}
     </div>
   );
