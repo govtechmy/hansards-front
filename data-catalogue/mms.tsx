@@ -31,6 +31,53 @@ const CatalogueMMS = ({ archive }: CatalogueMMSProps) => {
     scrollRef.current[selected]?.scrollIntoView({ behavior: "smooth" });
   }, [selected]);
 
+  useEffect(() => {
+    let observer: MutationObserver | null = null;
+    let safety: ReturnType<typeof setTimeout> | undefined;
+
+    const stop = () => {
+      observer?.disconnect();
+      observer = null;
+      if (safety !== undefined) clearTimeout(safety);
+      safety = undefined;
+    };
+
+    const goToHash = (initial: boolean) => {
+      stop();
+      const id = decodeURIComponent(window.location.hash.replace(/^#/, ""));
+      // Tiada hash: biarkan halaman pada kedudukan asalnya
+      if (!id) return;
+
+      const scroll = (el: HTMLElement) =>
+        el.scrollIntoView({ behavior: initial ? "auto" : "smooth" });
+
+      const present = document.getElementById(id);
+      if (present) {
+        scroll(present);
+        return;
+      }
+
+      observer = new MutationObserver(() => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        stop();
+        scroll(el);
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+
+      safety = setTimeout(stop, 10000);
+    };
+
+    const onHashChange = () => goToHash(false);
+
+    goToHash(true);
+    window.addEventListener("hashchange", onHashChange);
+    return () => {
+      stop();
+      window.removeEventListener("hashchange", onHashChange);
+    };
+  }, []);
+
   return (
     <Container className="pl-1.5 pr-3">
       <Sidebar
