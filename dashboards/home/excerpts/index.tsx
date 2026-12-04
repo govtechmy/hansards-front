@@ -178,13 +178,16 @@ const Excerpts = ({
         <Section className="space-y-6 lg:space-y-8">
           <h2 className="header">{referenceHeading}</h2>
           <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {flatExcerpts.map(sitting => {
+            {flatExcerpts.map((sitting, i) => {
               const dewanKey =
                 HOUSE_TO_DEWAN[sitting.house] ?? (dewan as string);
 
               // MP (Member of Parliament) excerpt
               return (
-                <li key={sitting.date} className="h-full">
+                <li
+                  key={`${sitting.date}-${sitting.house}-${sitting.index}-${i}`}
+                  className="h-full"
+                >
                   <div className="flex h-full items-center rounded-xl border border-otl-gray-200 p-4.5 shadow-card">
                     <Link
                       href={`hansard/${dewanKey}/${sitting.date}?q=${encodeURIComponent(formattedName ?? "")}#${sitting.index}`}

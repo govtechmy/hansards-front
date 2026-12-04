@@ -60,10 +60,19 @@ test("clickable bubbles support Enter and Space activation", () => {
 
 test("highlighted text uses a key on the mapped fragment", () => {
   assert.ok(highlightSource.includes("import { Fragment, useContext"));
-  assert.ok(highlightSource.includes("<Fragment key={i}>"));
+  assert.ok(highlightSource.includes("<Fragment key={matchId}>"));
 });
 
 test("pagination items keep duplicate ellipses on unique keys", () => {
   assert.ok(paginatorSource.includes("visiblePages?.map((page, i)"));
   assert.ok(paginatorSource.includes("key={`${page}-${i}`}"));
+});
+
+test("compact excerpt cards disambiguate repeated sitting dates", () => {
+  assert.ok(excerptsSource.includes("flatExcerpts.map((sitting, i)"));
+  assert.ok(
+    excerptsSource.includes(
+      "key={`${sitting.date}-${sitting.house}-${sitting.index}-${i}`}"
+    )
+  );
 });

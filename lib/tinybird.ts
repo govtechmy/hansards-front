@@ -5,6 +5,7 @@ import { capitalize, getDomainWithoutWWW } from "./utils";
  * Recording views with geo, ua, referer and timestamp data
  **/
 export async function recordView(req: NextRequest) {
+  if (!process.env.POST_TOKEN || !process.env.POST_VIEW) return;
   const LOCALHOST_GEO_DATA = {
     city: "Localhost",
     region: "XO",
