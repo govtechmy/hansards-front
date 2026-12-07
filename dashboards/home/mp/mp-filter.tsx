@@ -279,7 +279,19 @@ const MPFilter = ({
 
   const handleSearch = (params: Record<string, string | null>) => {
     onLoad();
-    router.push(setSearchParams(router.asPath, params));
+    router.push(
+      setSearchParams(router.asPath, {
+        // Pilihan bar graf menyempitkan senarai kepada satu tempoh. Ia milik
+        // carian sebelum ini, jadi apa-apa carian atau penapisan baharu mesti
+        // mengosongkannya. Tanpa ini senarai kekal tersempit kepada tempoh
+        // lama sedangkan graf menunjukkan julat baharu, dan pengguna tiada
+        // petunjuk mengapa. Sama seperti `handleSearch` dalam
+        // `keyword-filter.tsx`.
+        graf_mula: "",
+        graf_akhir: "",
+        ...params,
+      })
+    );
   };
 
   const handleClear = () => {
