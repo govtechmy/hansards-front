@@ -329,3 +329,40 @@ test("API failures are rethrown so ISR keeps the last good page", async () => {
     /catalogue 500/
   );
 });
+
+test("keyword search has an MMS tab in Figma order without changing cari-mp", () => {
+  const options = load("dashboards/home/filter-options.tsx");
+
+  assert.deepEqual(plain(options.KEYWORD_DEWANS), [
+    "semua",
+    "dewan-rakyat",
+    "majlis-mengangkat-sumpah",
+    "dewan-negara",
+    "kamar-khas",
+  ]);
+
+  // /cari-mp continues to use the existing three-house list. MMS in this
+  // feature is deliberately limited to Carian Kata Kunci.
+  assert.deepEqual(plain(options.DEWANS), [
+    "semua",
+    "dewan-negara",
+    "dewan-rakyat",
+    "kamar-khas",
+  ]);
+
+  const keywordFilter = readFileSync(
+    resolve(__dirname, "../dashboards/home/keyword/keyword-filter.tsx"),
+    "utf8"
+  );
+  const mpFilter = readFileSync(
+    resolve(__dirname, "../dashboards/home/mp/mp-filter.tsx"),
+    "utf8"
+  );
+
+  assert.match(keywordFilter, /KEYWORD_DEWANS\.map/);
+  assert.match(keywordFilter, /key\.replace\(\/-\/g, "_"\)/);
+  assert.match(keywordFilter, /w-fit max-w-full overflow-x-auto/);
+  assert.match(keywordFilter, /TabsList className="w-max flex-nowrap"/);
+  assert.match(mpFilter, /DEWANS\.map/);
+  assert.doesNotMatch(mpFilter, /KEYWORD_DEWANS/);
+});
