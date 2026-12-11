@@ -75,6 +75,8 @@ export const getServerSideProps: GetServerSideProps = withi18n(
         dewan,
         tarikh_mula,
         tarikh_akhir,
+        graf_mula,
+        graf_akhir,
         umur,
         etnik,
         parti,
@@ -86,6 +88,23 @@ export const getServerSideProps: GetServerSideProps = withi18n(
       // The API otherwise limits word frequencies to speeches from 2008 onward.
       const startDate = tarikh_mula || (uid ? "1959-08-11" : undefined);
 
+      /**
+       * Tempoh bar graf yang diklik pengguna, sama seperti `pages/cari`. Ia
+       * go to **senarai sitting sahaja**, jadi ia dipakai pada
+       * `api/search-mp-doc/` dan bukan pada `api/search-plot/`: kalau graf
+       * turut disempitkan, ia membina semula dirinya kepada tempoh yang baru
+       * diklik dan reka bentuk graf interaktif (graf kekal, hanya senarai
+       * berubah) pecah.
+       *
+       * Hanya string (bar) yg mempunyai nilai diterima. `?graf_mula=` yang kosong atau
+       * berulang (`string[]`) diabaikan, supaya tarikh kosong tidak memanggil
+       * ke API.
+       */
+      const one = (v: string | string[] | undefined) =>
+        typeof v === "string" && v ? v : undefined;
+      const listStartDate = one(graf_mula) ?? startDate;
+      const listEndDate = one(graf_akhir) ?? tarikh_akhir;
+
       const results = await Promise.allSettled([
         get("api/search-mp-doc/", {
           uid: uid,
@@ -93,8 +112,8 @@ export const getServerSideProps: GetServerSideProps = withi18n(
           window_size: 150,
           page: page ?? 1,
           page_size: page_size ?? 10,
-          start_date: startDate,
-          end_date: tarikh_akhir,
+          start_date: listStartDate,
+          end_date: listEndDate,
           age_group: umur,
           ethnicity: etnik,
           party: parti,
