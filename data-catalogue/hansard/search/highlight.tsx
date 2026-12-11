@@ -5,61 +5,149 @@ import { Remarkable } from "remarkable";
 import RemarkableReactRenderer from "remarkable-react";
 import { cn } from "@lib/helpers";
 
-/**
- * Senarai seperti `(i)`, `(ii)`, `(iii)` tidak dikenali sebagai ordered list
- * oleh Markdown. Ia datang daripada extraction PDF sebagai satu perenggan
- * dengan line break biasa, yang Remarkable kemudian ringkaskan menjadi ruang.
- *
- * Hadkan pembetulan ini kepada anotasi yang benar-benar mempunyai sekurang-
- * kurangnya dua item Roman. Jangan hidupkan `breaks: true` pada renderer
- * seluruh dokumen: itu akan mengubah setiap line break dalam semua ucapan.
- */
 const MANUAL_ROMAN_ITEM = /^\s*\([ivxlcdm]+\)\s+/iu;
-const INLINE_MANUAL_ROMAN_ITEM_SOURCE = "\\([ivxlcdm]+\\)\\s+";
+const ROMAN_MARKER_SOURCE = "\\(([ivxlcdm]+)\\)\\s+";
 
-/**
- * Item Roman tanpa marker: `split` mengelakkan regex global yang menyimpan
- * lastIndex antara panggilan dan berfungsi untuk bentuk berbaris serta rata.
- */
-const manualRomanItems = (text: string): string[] =>
-  text
-    .split(new RegExp(INLINE_MANUAL_ROMAN_ITEM_SOURCE, "iu"))
-    .slice(1)
-    .map(item => item.trim())
-    .filter(Boolean);
+type RomanListItem = {
+  /** Marker asal termasuk kurungan, contoh `(iii)` */
+  marker: string;
+  /** Nilai HTML `<li value>`, contoh `(iii)` -> 3 */
+  value: number;
+  /** Kandungan asal selepas marker, tanpa menukar susunan atau perkataan */
+  content: string;
+};
 
-/**
- * Extraction lama kadang-kadang mengekalkan setiap item Roman pada baris
- * sendiri, kadang-kadang meratakannya menjadi satu perenggan:
- *
- *   `(i) Akta A; (ii) Akta B; (iii) Akta C;`
- *
- * Kedua-duanya mewakili senarai PDF, bukan prosa biasa. Hadkan padanan supaya
- * tidak memecahkan rujukan undang-undang yang kebetulan mengandungi `(i)`:
- * teks mesti **bermula** dengan `(i)` dan mempunyai sekurang-kurangnya dua
- * marker Roman.
- */
-export const isManualRomanList = (text: string): boolean => {
-  if (!MANUAL_ROMAN_ITEM.test(text)) return false;
-  return manualRomanItems(text).length >= 2;
+export type ManualRomanList = { items: RomanListItem[] };
+
+const ROMAN_DIGIT: Record<string, number> = {
+  I: 1,
+  V: 5,
+  X: 10,
+  L: 50,
+  C: 100,
+  D: 500,
+  M: 1000,
 };
 
 /**
- * Tukar senarai Roman manual kepada Markdown ordered list sebenar.
- *
- * Dengan `<br>` sahaja, browser melihat semua item sebagai satu <p>; hanging
- * indent hanya berfungsi pada baris pertama perenggan, jadi `(ii)` tersasar ke
- * kanan daripada `(i)`. Membina `1.`, `2.`, `3.` memberi setiap item <li>
- * sendiri. CSS `manual-list` kemudian menukar marker HTML itu kepada lower-
- * roman (`i`, `ii`, `iii`) dan browser menyusun semua marker pada lajur sama.
- *
- * Marker asal Roman dibuang kerana nombor Roman dijana semula oleh CSS. Isi
- * item, termasuk `;` sebelum marker seterusnya, dikekalkan.
+ * Tukar Roman canonical kepada integer tanpa jadual nombor tertentu.
+ * `toRoman()` digunakan sebagai semakan canonical supaya bentuk seperti
+ * `(iiii)`, `(vx)` dan `(ixv)` tidak diterima sebagai list.
  */
-export const normaliseManualRomanList = (text: string): string =>
-  manualRomanItems(text)
-    .map((item, index) => `${index + 1}. ${item}`)
-    .join("\n");
+const romanToInteger = (roman: string): number | null => {
+  const upper = roman.toUpperCase();
+  if (!/^[IVXLCDM]+$/.test(upper)) return null;
+
+  let value = 0;
+  for (let i = 0; i < upper.length; i++) {
+    const current = ROMAN_DIGIT[upper[i]];
+    const next = ROMAN_DIGIT[upper[i + 1]] ?? 0;
+    value += current < next ? -current : current;
+  }
+
+  const numerals: Array<[number, string]> = [
+    [1000, "M"],
+    [900, "CM"],
+    [500, "D"],
+    [400, "CD"],
+    [100, "C"],
+    [90, "XC"],
+    [50, "L"],
+    [40, "XL"],
+    [10, "X"],
+    [9, "IX"],
+    [5, "V"],
+    [4, "IV"],
+    [1, "I"],
+  ];
+  let remaining = value;
+  let canonical = "";
+  for (const [amount, symbol] of numerals) {
+    while (remaining >= amount) {
+      canonical += symbol;
+      remaining -= amount;
+    }
+  }
+
+  return canonical === upper ? value : null;
+};
+
+type RomanMarker = {
+  marker: string;
+  value: number;
+  markerStart: number;
+  contentStart: number;
+  /** Cara marker ini dipisahkan daripada item sebelumnya */
+  boundary: "start" | "newline" | "semicolon";
+};
+
+/**
+ * Ambil marker Roman yang berada pada sempadan struktur yang jelas sahaja.
+ *
+ * Marker pertama mesti bermula pada teks (selepas ruang kosong). Marker
+ * berikutnya mesti didahului newline/perenggan atau semicolon, bukan perkataan
+ * seperti `dan`. Ini mengelakkan `(iii) ... dan (iv) ...` dalam prosa daripada
+ * dipecahkan menjadi list.
+ */
+const contextualRomanMarkers = (text: string): RomanMarker[] => {
+  const markerRe = new RegExp(ROMAN_MARKER_SOURCE, "giu");
+  const markers: RomanMarker[] = [];
+  let match: RegExpExecArray | null;
+
+  while ((match = markerRe.exec(text))) {
+    const markerStart = match.index;
+    const before = text.slice(0, markerStart);
+    const boundary =
+      before.trim() === ""
+        ? "start"
+        : /\r?\n\s*$/.test(before)
+          ? "newline"
+          : /;\s*$/.test(before)
+            ? "semicolon"
+            : null;
+    const value = romanToInteger(match[1]);
+
+    if (boundary && value !== null) {
+      markers.push({
+        marker: `(${match[1]})`,
+        value,
+        markerStart,
+        contentStart: markerStart + match[0].length,
+        boundary,
+      });
+    }
+  }
+
+  return markers;
+};
+
+/**
+ * Kenal pasti senarai Roman dengan konteks struktur, bukan marker semata-mata.
+ *
+ * - item pertama mesti pada awal teks;
+ * - ada sekurang-kurangnya dua marker sah;
+ * - setiap marker selepas yang pertama muncul selepas newline atau semicolon.
+ *
+ * Nombor sengaja tidak perlu berturutan: list sah boleh bermula `(iii)` atau
+ * melangkau daripada `(ii)` kepada `(v)`. Jika struktur tidak jelas, `null`
+ * dipulangkan supaya kandungan asal tidak diubah.
+ */
+export const parseManualRomanList = (text: string): ManualRomanList | null => {
+  if (!MANUAL_ROMAN_ITEM.test(text)) return null;
+
+  const markers = contextualRomanMarkers(text);
+  if (markers.length < 2 || markers[0].boundary !== "start") return null;
+  if (markers.slice(1).some(marker => marker.boundary === "start")) return null;
+
+  const items = markers.map((marker, index) => {
+    const end = markers[index + 1]?.markerStart ?? text.length;
+    const content = text.slice(marker.contentStart, end).trim();
+    return { marker: marker.marker, value: marker.value, content };
+  });
+
+  // Item kosong menunjukkan struktur yang tak jelas atau extraction rosak.
+  return items.every(item => item.content) ? { items } : null;
+};
 
 export function highlightKeyword(text: string, id: string) {
   const { activeId, searchValue } = useContext(SearchContext);

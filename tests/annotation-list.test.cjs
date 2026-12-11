@@ -12,6 +12,9 @@ const { renderToStaticMarkup } = require("react-dom/server");
 
 const read = file => readFileSync(resolve(__dirname, "..", file), "utf8");
 
+// Objek daripada konteks vm mempunyai prototaip berlainan.
+const plain = value => JSON.parse(JSON.stringify(value));
+
 function load(file, mocks = {}) {
   const testModule = { exports: {} };
   const code = ts.transpileModule(read(file), {
@@ -69,69 +72,104 @@ test("annotation lists use PDF-like hanging-number alignment", () => {
   assert.match(source, /div\.a\s*\{[\s\S]*?mx-auto/);
 });
 
-test("Roman-style annotation lists become real list items without altering prose", () => {
-  const { isManualRomanList, normaliseManualRomanList } = annotationHelpers;
+test("contextual Roman parser preserves original values and accepts list structure", () => {
+  const { parseManualRomanList } = annotationHelpers;
 
-  const romanWithLines =
-    "(i) Akta Bank Negara Malaysia (Pindaan) 2003;\n\n" +
-    "(ii) Akta Bank Islam (Pindaan) 2003;\n\n" +
-    "(iii) Akta Takaful (Pindaan) 2003;";
-  // Bentuk yang dilihat pada DR 2004: extractor telah meratakan item ke satu
-  // perenggan. Pemisah `; (ii)` masih cukup untuk mengenalinya dengan selamat.
-  const romanInline =
-    "(i) Akta Bank Negara Malaysia (Pindaan) 2003; " +
-    "(ii) Akta Bank Islam (Pindaan) 2003; " +
-    "(iii) Akta Takaful (Pindaan) 2003;";
-  const prose =
-    "Peraturan 4(1) merujuk kepada perenggan (i) dan (ii), " +
-    "tetapi ini bukan senarai.";
+  const cases = [
+    {
+      name: "starts at i with line boundaries",
+      text: "(i) Cadangan pertama.\n(ii) Cadangan kedua.\n(iii) Cadangan ketiga.",
+      values: [1, 2, 3],
+      markers: ["(i)", "(ii)", "(iii)"],
+    },
+    {
+      name: "starts at iii with line boundaries",
+      text: "(iii) Cadangan pertama.\n(iv) Cadangan kedua.",
+      values: [3, 4],
+      markers: ["(iii)", "(iv)"],
+    },
+    {
+      name: "starts at iv with line boundaries",
+      text: "(iv) Cadangan pertama.\n(v) Cadangan kedua.",
+      values: [4, 5],
+      markers: ["(iv)", "(v)"],
+    },
+    {
+      name: "non-sequential values remain valid",
+      text: "(ii) Item kedua.\n(v) Item kelima.",
+      values: [2, 5],
+      markers: ["(ii)", "(v)"],
+    },
+    {
+      name: "flattened semicolon-separated extraction",
+      text: "(iii) Akta A; (iv) Akta B; (v) Akta C;",
+      values: [3, 4, 5],
+      markers: ["(iii)", "(iv)", "(v)"],
+    },
+    {
+      name: "more than two items including larger Roman values",
+      text: "(xiii) Item tiga belas; (xiv) Item empat belas; (xviii) Item lapan belas;",
+      values: [13, 14, 18],
+      markers: ["(xiii)", "(xiv)", "(xviii)"],
+    },
+  ];
 
-  assert.equal(isManualRomanList(romanWithLines), true);
-  assert.equal(isManualRomanList(romanInline), true);
-  assert.equal(isManualRomanList(prose), false);
-
-  for (const roman of [romanWithLines, romanInline]) {
-    const normalised = normaliseManualRomanList(roman);
-    assert.match(normalised, /^1\. Akta Bank Negara/m);
-    assert.match(normalised, /\n2\. Akta Bank Islam/m);
-    assert.match(normalised, /\n3\. Akta Takaful/m);
-    assert.match(normalised, /2003;$/m);
-
-    const renderer = new Remarkable();
-    renderer.renderer = new RemarkableReactRenderer({
-      remarkableProps: { order: "start" },
-    });
-    const html = renderToStaticMarkup(
-      React.createElement("div", null, renderer.render(normalised))
+  for (const item of cases) {
+    const list = parseManualRomanList(item.text);
+    assert.ok(list, item.name);
+    assert.deepEqual(
+      plain(list.items.map(entry => entry.value)),
+      item.values,
+      item.name
     );
-
-    // Each source item becomes its own <li>. CSS changes the marker from
-    // decimal to lower-roman, which gives every `(i)`, `(ii)` the same column.
-    assert.match(html, /<ol start="1">/);
-    assert.equal((html.match(/<li>/g) || []).length, 3);
-    assert.doesNotMatch(html, /<br\/>/);
+    assert.deepEqual(
+      plain(list.items.map(entry => entry.marker)),
+      item.markers,
+      item.name
+    );
   }
 });
 
-test("manual Roman annotation lists are scoped and styled like the PDF", () => {
+test("contextual Roman parser rejects prose, ambiguous structure and invalid numerals", () => {
+  const { parseManualRomanList } = annotationHelpers;
+
+  const negativeCases = [
+    // Marker tidak pada awal senarai
+    "Saya ingin merujuk kepada perkara (iii) yang telah dibangkitkan sebelum ini. Perkara (iv) juga perlu diberikan perhatian.",
+    // Bermula dengan marker tetapi marker berikutnya sebahagian ayat, bukan item
+    "(iii) Perkara itu dan (iv) perkara lain perlu diberikan perhatian.",
+    // Marker kedua selepas ruang biasa, bukan newline atau semicolon
+    "(i) Item pertama (ii) rujukan dalam ayat yang sama.",
+    // Bentuk Roman tidak canonical
+    "(iiii) Item tidak sah; (v) Item kedua.",
+    "(ixv) Item tidak sah; (x) Item kedua.",
+    // Hanya satu item bukan senarai
+    "(iv) Satu rujukan sahaja.",
+  ];
+
+  for (const text of negativeCases) {
+    assert.equal(parseManualRomanList(text), null, text);
+  }
+});
+
+test("manual Roman lists render with explicit li values and PDF-like CSS", () => {
   const hansard = read("data-catalogue/hansard/hansard.tsx");
   const css = read("styles/bubble.css");
 
-  assert.match(hansard, /isManualRomanList\(speech\)/);
-  assert.match(hansard, /normaliseManualRomanList\(speech\)/);
-  assert.match(hansard, /isManualList && "manual-list"/);
-
-  // Only the manual-list modifier is made plain, left-aligned and compact.
-  // Ordinary annotations retain their existing centred, italic appearance.
-  assert.match(css, /div\.a\.manual-list[\s\S]*?not-italic/);
-  assert.match(css, /div\.a\.manual-list[\s\S]*?text-left/);
-  assert.match(css, /div\.a\.manual-list[\s\S]*?leading-5/);
+  assert.match(hansard, /parseManualRomanList\(speech\)/);
+  assert.match(hansard, /<li value=\{item\.value\}>/);
   assert.match(
-    css,
-    /div\.a\.manual-list ol,\s*div\.s \.manual-list ol[\s\S]*?lower-roman/
+    hansard,
+    /<ol className="manual-list" start=\{list\.items\[0\]\.value\}>/
   );
+
+  // `li[value]` preserves non-sequential Roman numbers. The browser applies
+  // lower-roman to the numeric value rather than the normalizer regenerating
+  // values from array index.
+  assert.match(css, /div\.a > ol\.manual-list,\s*div\.s ol\.manual-list/);
+  assert.match(css, /list-style-type:\s*lower-roman/);
   assert.match(
     css,
-    /div\.a\.manual-list p,\s*div\.s \.manual-list p[\s\S]*?@apply inline/
+    /div\.a > ol\.manual-list li > p,\s*div\.s ol\.manual-list li > p[\s\S]*?@apply inline/
   );
 });

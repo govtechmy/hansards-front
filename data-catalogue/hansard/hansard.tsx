@@ -17,8 +17,8 @@ import SpeechBubble from "./bubble";
 import {
   highlightKeyword,
   highlightKeywordMarkdown,
-  isManualRomanList,
-  normaliseManualRomanList,
+  parseManualRomanList,
+  type ManualRomanList as ManualRomanListData,
 } from "./search/highlight";
 import CiteButton from "../cite";
 import ShareButton from "../share";
@@ -71,6 +71,47 @@ interface HansardProps {
   hansard_id: string;
   is_final?: boolean;
 }
+
+interface ManualRomanListProps {
+  list: ManualRomanListData;
+  speechId: string;
+}
+
+/**
+ * Paparkan Roman list sebagai <ol>/<li> sebenar supaya browser menyusun marker
+ * dalam lajur yang sama. `li[value]` mengekalkan marker asal walaupun tidak
+ * berturutan, contoh `(ii)` kemudian `(v)`.
+ *
+ * Setiap item ialah komponen sendiri kerana `highlightKeywordMarkdown` memakai
+ * hooks untuk carian dalam dokumen. Memanggilnya di dalam `.map()` komponen
+ * induk akan menjadikan jumlah hook berubah mengikut bilangan item.
+ */
+const ManualRomanListItem = ({
+  item,
+  speechId,
+  index,
+}: {
+  item: ManualRomanListData["items"][number];
+  speechId: string;
+  index: number;
+}) => (
+  <li value={item.value}>
+    {highlightKeywordMarkdown(item.content, `${speechId}_roman_${index}`)}
+  </li>
+);
+
+const ManualRomanList = ({ list, speechId }: ManualRomanListProps) => (
+  <ol className="manual-list" start={list.items[0].value}>
+    {list.items.map((item, index) => (
+      <ManualRomanListItem
+        key={`${item.marker}_${index}`}
+        item={item}
+        speechId={speechId}
+        index={index}
+      />
+    ))}
+  </ol>
+);
 
 const Hansard = ({
   cycle,
@@ -237,13 +278,9 @@ const Hansard = ({
         const IS_YDP = isYDP(author);
         // Tidak bergantung pada `author === "ANNOTATION"`: extraction lama
         // kadang-kadang menyimpan senarai Roman sebagai rekod ucapan (kad
-        // dengan footer), bukan anotasi kosong. Bentuk kandungan itu sendiri
-        // ialah bukti yang selamat, dan detektor sudah memerlukan `(i)` pada
-        // awal teks serta sekurang-kurangnya dua marker Roman.
-        const isManualList = isManualRomanList(speech);
-        const renderedSpeech = isManualList
-          ? normaliseManualRomanList(speech)
-          : speech;
+        // dengan footer), bukan anotasi kosong. Parser kontekstual memulangkan
+        // null jika struktur tidak cukup jelas, supaya prosa asal kekal.
+        const manualRomanList = parseManualRomanList(speech);
         const unspecified_author = ["Beberapa Ahli", "Seorang Ahli"].includes(
           author
         );
@@ -305,11 +342,15 @@ const Hansard = ({
               <></>
             )}
             {author === "ANNOTATION" ? (
-              <div
-                className={cn("a", isManualList && "manual-list")}
-                id={`${index}`}
-              >
-                {highlightKeywordMarkdown(renderedSpeech, speech_id)}
+              <div className="a" id={`${index}`}>
+                {manualRomanList ? (
+                  <ManualRomanList
+                    list={manualRomanList}
+                    speechId={speech_id}
+                  />
+                ) : (
+                  highlightKeywordMarkdown(speech, speech_id)
+                )}
               </div>
             ) : (
               <SpeechBubble
@@ -331,12 +372,13 @@ const Hansard = ({
                 source_page_start={source_page_start}
                 source_page_end={source_page_end}
               >
-                {isManualList ? (
-                  <div className="manual-list">
-                    {highlightKeywordMarkdown(renderedSpeech, speech_id)}
-                  </div>
+                {manualRomanList ? (
+                  <ManualRomanList
+                    list={manualRomanList}
+                    speechId={speech_id}
+                  />
                 ) : (
-                  highlightKeywordMarkdown(renderedSpeech, speech_id)
+                  highlightKeywordMarkdown(speech, speech_id)
                 )}
               </SpeechBubble>
             )}
