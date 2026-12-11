@@ -8,11 +8,15 @@ import { useTranslation } from "@hooks/useTranslation";
 import { COLOR } from "@lib/constants";
 import { SliderProvider } from "@lib/contexts/slider";
 import { cn } from "@lib/helpers";
+import { barPeriod, isMonthlySeries } from "@lib/bar-period";
+import { routes } from "@lib/routes";
+import { setSearchParams } from "@lib/utils";
 import { useTheme } from "next-themes";
 import dynamic from "next/dynamic";
+import { useRouter } from "next/router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import MPFilter, { TakwimTerm } from "./mp-filter";
-import { differenceInCalendarDays, parseISO } from "date-fns";
+import { format } from "date-fns";
 import { ParsedUrlQuery } from "querystring";
 // import { ALL_AGES, ALL_ETHNICITIES, ALL_PARTIES, BOTH_SEXES, } from "../filter-options";
 import Excerpts, { ExcerptsProps } from "../excerpts";
@@ -62,19 +66,14 @@ const MP = ({
 }: MPProps) => {
   const { t } = useTranslation(["home", "demografi", "party"]);
   const ref = useRef<HTMLDivElement | null>(null);
+  const router = useRouter();
   const { resolvedTheme } = useTheme();
 
-  const { uid, dewan, tarikh_mula, tarikh_akhir } = query;
+  const { uid, dewan, graf_mula } = query;
   const hasQuery = Object.keys(query).length > 0;
 
   const mp = uid ? String(uid) : "";
   const house = dewan ? String(dewan) : undefined;
-
-  const start_date = tarikh_mula ? String(tarikh_mula) : "";
-  const end_date = tarikh_akhir ? String(tarikh_akhir) : "";
-  const start = start_date ? parseISO(start_date) : undefined;
-  const end = end_date ? parseISO(end_date) : undefined;
-  const diff = start && end ? differenceInCalendarDays(start, end) : 0;
 
   const [loading, setLoading] = useState<boolean>(false);
   const [ind_or_grp, setIndOrGrp] = useState<string>(
@@ -90,6 +89,16 @@ const MP = ({
   );
   const [useDefaultDesign, setUseDefaultDesign] = useState(false);
   const activeTimeseries = useDefaultDesign ? defaultTimeseries : timeseries;
+  /**
+   * Paksi carta dan slider ikut bentuk data sebenar, sama seperti
+   * `dashboards/home/keyword/index.tsx`. Dahulu ia dikira daripada
+   * `differenceInCalendarDays(start, end) > 1095`, tetapi hujah itu terbalik
+   * (kiraannya `start - end`, jadi sentiasa negatif) lalu paksi sentiasa
+   * "day", walaupun API menghantar bar bulanan ("yyyy-MM") untuk tempoh 1095
+   * hari atau lebih. Tanpa tarikh dalam URL pula, tempoh itu 0 hari walaupun
+   * API menggunakan tarikh mula lalainya sendiri.
+   */
+  const monthly = isMonthlySeries(activeTimeseries.date);
   const [range, setRange] = useState<number[]>([
     0,
     activeTimeseries.date.length > 0 ? activeTimeseries.date.length - 1 : 0,
@@ -103,6 +112,115 @@ const MP = ({
     () => Array.from({ length: 365 }, () => Math.random() * 25 + 25),
     []
   );
+
+  /**
+   * Graf interaktif, sama seperti `dashboards/home/keyword/index.tsx`: klik
+   * bar menyempitkan **senarai sitting di bawah graf sahaja**. Graf dan
+   * penapis kekal, dan bar yang diklik diwarnakan.
+   *
+   * Bar terpilih dibaca daripada URL (`graf_mula`) dan bukan state React.
+   * Klik bar menjalankan `router.push`, jadi state tempatan tidak boleh
+   * dipercayai; URL pula kekal betul selepas refresh, Back dan Forward, dan
+   * pada pautan yang dikongsi.
+   */
+  const selectedDate = typeof graf_mula === "string" ? graf_mula : undefined;
+
+  /**
+   * Warna bar sama seperti `dashboards/home/keyword/index.tsx`.
+   *
+   * Tiada pilihan, atau carta memaparkan bar dummy: satu nilai mencukupi.
+   * Array per-titik akan tidak sepadan panjang dengan `dummyFreq`.
+   */
+  const barStyle = useMemo(() => {
+    // SEMENTARA: kedua-dua mod cerah dan gelap memakai palet emas, dengan bar
+    // terpilih turquoise, sama seperti `/cari`. Palet biru dan ungu dikekalkan
+    // di bawah untuk dipulihkan kemudian.
+    //
+    // Untuk memulihkannya: buang komen pada empat baris itu, buang tiga baris
+    // tetap di bawahnya, dan masukkan semula `resolvedTheme` ke dalam senarai
+    // dependency `useMemo` di hujung blok ini. Pulihkan serentak dengan
+    // `keyword/index.tsx` supaya kedua-dua halaman kekal seragam.
+    //
+    // const light = resolvedTheme === "light";
+    // const fill = light ? COLOR.PRIMARY_H : COLOR.SECONDARY_H;
+    // const border = light ? COLOR.PRIMARY : COLOR.SECONDARY;
+    // const selected = light ? COLOR.PURPLE : COLOR.TURQUOISE;
+    const fill = COLOR.SECONDARY_H;
+    const border = COLOR.SECONDARY;
+    const selected = COLOR.TURQUOISE;
+
+    if (!selectedDate || chartEmpty)
+      return { backgroundColor: fill, borderColor: border, borderWidth: 1.5 };
+
+    // Padanan memakai `barPeriod` yang sama seperti `handleBarClick`, jadi
+    // label bulanan ("2024-03") dan harian ("2024-03-15") kedua-duanya sepadan
+    // dengan `graf_mula` yang berbentuk "yyyy-MM-dd".
+    const isSelected = (label: unknown) => {
+      const period = barPeriod(label);
+      return !!period && format(period.from, "yyyy-MM-dd") === selectedDate;
+    };
+
+    return {
+      backgroundColor: coordinate.date.map((d: unknown) =>
+        isSelected(d) ? selected : fill
+      ),
+      borderColor: coordinate.date.map((d: unknown) =>
+        isSelected(d) ? selected : border
+      ),
+      borderWidth: coordinate.date.map((d: unknown) =>
+        isSelected(d) ? 3 : 1.5
+      ),
+    };
+    // `resolvedTheme` tiada di sini kerana warna di atas tidak lagi bergantung
+    // pada tema. Masukkan semula apabila palet biru dan ungu dipulihkan.
+  }, [chartEmpty, coordinate.date, selectedDate]);
+
+  /**
+   * Klik bar menulis `graf_mula` dan `graf_akhir` ke URL dan mengosongkan
+   * `page`. Semua parameter lain (`uid`, `dewan`, tarikh carian, demografi)
+   * dikekalkan kerana `setSearchParams` hanya menukar kunci yang diberi.
+   *
+   * Parameter ini sengaja berasingan daripada `tarikh_mula` dan
+   * `tarikh_akhir`: kedua-duanya menyuap graf juga, dan graf tidak boleh
+   * berubah bila bar diklik.
+   *
+   * Tempoh bar dibaca daripada label itu sendiri (`barPeriod`): "yyyy-MM"
+   * untuk bar bulanan, "yyyy-MM-dd" untuk bar harian. Pengiraan memakai waktu
+   * tempatan kerana carta juga memaparkan label dalam waktu tempatan.
+   */
+  const handleBarClick = (label: string | number) => {
+    const period = barPeriod(label);
+    if (!period) return;
+    const { from, to } = period;
+
+    setLoading(true);
+    router.push(
+      `${routes.CARI_MP}${setSearchParams(router.asPath, {
+        graf_mula: format(from, "yyyy-MM-dd"),
+        graf_akhir: format(to, "yyyy-MM-dd"),
+        page: "",
+      })}`
+    );
+  };
+
+  /**
+   * Selepas klik bar, bawa pengguna ke senarai yang baru disempitkan. Klik itu
+   * navigasi SSR, jadi effect ini berjalan pada render selepas tarikh baharu
+   * tiba. Ia turut berjalan pada pautan kongsi yang sudah mengandungi
+   * `graf_mula`, dan itu memang dikehendaki.
+   */
+  const resultsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!selectedDate) return;
+    const reduceMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+    resultsRef.current?.scrollIntoView({
+      behavior: reduceMotion ? "auto" : "smooth",
+      block: "start",
+    });
+  }, [selectedDate]);
+
   const shouldShowLiveData =
     hasQuery && ((mp && IS_INDIVIDU) || (!mp && !IS_INDIVIDU));
 
@@ -129,10 +247,12 @@ const MP = ({
 
   useEffect(() => {
     setLoading(false);
-    if (hasQuery && ref && ref.current) {
+    // Tempoh bar yang dipilih ada sasaran tatalnya sendiri di bawah graf.
+    // Jangan tatal kembali ke graf selepas senarai yang disempitkan tiba.
+    if (!selectedDate && hasQuery && ref && ref.current) {
       ref.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
-  }, [timeseries, hasQuery]);
+  }, [timeseries, hasQuery, selectedDate]);
 
   useEffect(() => {
     setRange(
@@ -194,7 +314,11 @@ const MP = ({
                   )}
                   isLoading={loading}
                   enableAnimation={!play}
-                  interval={diff > 1095 ? "month" : "day"}
+                  // Bila tiada hasil (atau mod individu/kumpulan tidak sepadan
+                  // dengan carian), carta memaparkan `dummyFreq` rawak pada
+                  // kelegapan rendah. Bar itu palsu, jadi tidak boleh diklik.
+                  onClick={chartEmpty ? undefined : handleBarClick}
+                  interval={monthly ? "month" : "day"}
                   data={{
                     labels: coordinate.date,
                     datasets: [
@@ -202,15 +326,9 @@ const MP = ({
                         type: "bar",
                         data: chartEmpty ? dummyFreq : coordinate.freq,
                         label: chartEmpty ? "" : t("total_words"),
-                        backgroundColor:
-                          resolvedTheme === "light"
-                            ? COLOR.PRIMARY_H
-                            : COLOR.SECONDARY_H,
-                        borderColor:
-                          resolvedTheme === "light"
-                            ? COLOR.PRIMARY
-                            : COLOR.SECONDARY,
-                        borderWidth: 1.5,
+                        backgroundColor: barStyle.backgroundColor,
+                        borderColor: barStyle.borderColor,
+                        borderWidth: barStyle.borderWidth,
                       },
                     ],
                   }}
@@ -218,7 +336,7 @@ const MP = ({
                 <Slider
                   className={cn(chartEmpty && "opacity-10", "pt-8")}
                   type="range"
-                  period={diff > 1095 ? "month" : "day"}
+                  period={monthly ? "month" : "day"}
                   value={range}
                   data={activeTimeseries.date}
                   onChange={e => setRange(e)}
@@ -247,6 +365,9 @@ const MP = ({
           </SliderProvider>
         </div>
       </Section>
+
+      {/* Sasaran tatal selepas klik bar graf, seperti `keyword/index.tsx` */}
+      <div ref={resultsRef} className="scroll-mt-20" />
 
       {count > 0 && ((mp && IS_INDIVIDU) || (!mp && !IS_INDIVIDU)) && (
         <>
