@@ -48,7 +48,7 @@ import {
   ALL_ETHNICITIES,
   ALL_PARTIES,
   BOTH_GENDERS,
-  DEWANS,
+  KEYWORD_DEWANS,
   ETHNICITIES,
   GENDERS,
 } from "../filter-options";
@@ -237,8 +237,11 @@ const KeywordFilter = ({
     setSelectedDateRange(dateRangeFromQuery());
   }, [tarikh_mula, tarikh_akhir]);
 
-  const DEWAN_OPTIONS: OptionType[] = DEWANS.map((key: string) => ({
-    label: t(key.replace("-", "_"), { ns: "common" }),
+  const DEWAN_OPTIONS: OptionType[] = KEYWORD_DEWANS.map((key: string) => ({
+    // Ganti semua sengkang. `String.replace("-", "_")` hanya mengganti yang
+    // pertama, jadi "majlis-mengangkat-sumpah" menjadi
+    // "majlis_mengangkat-sumpah" dan i18n memaparkan kunci mentah.
+    label: t(key.replace(/-/g, "_"), { ns: "common" }),
     value: key,
   }));
 
@@ -363,8 +366,11 @@ const KeywordFilter = ({
   return (
     <>
       <div className="space-y-6 pb-6 sm:pt-6">
-        {/* Dewan Selector */}
-        <div className="mx-auto hidden w-fit rounded-full border border-slate-200 bg-white p-1 dark:border-zinc-700 dark:bg-zinc-900 sm:block">
+        {/* Dewan Selector: 5 tab ikut Figma. Tab MMS berlabel panjang, jadi
+            benarkan scroll mendatar pada lebar desktop kecil daripada memotong
+            atau membalut label. Pada mudah alih selector ini memang tersembunyi
+            dan penapis drawer kekal digunakan seperti sebelum ini. */}
+        <div className="mx-auto hidden w-fit max-w-full overflow-x-auto rounded-full border border-slate-200 bg-white p-1 dark:border-zinc-700 dark:bg-zinc-900 sm:block">
           <Tabs
             value={data.dewan}
             onValueChange={dewan => {
@@ -373,7 +379,7 @@ const KeywordFilter = ({
             }}
             defaultValue="dewan-negara"
           >
-            <TabsList className="flex-nowrap">
+            <TabsList className="w-max flex-nowrap">
               {DEWAN_OPTIONS.map(dewan => (
                 <TabsTrigger
                   key={dewan.value}

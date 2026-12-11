@@ -1,4 +1,18 @@
+// Dipakai oleh cari MP. Jangan tambah MMS di sini: Figma hanya menetapkan tab
+// MMS bagi Carian Kata Kunci, dan MMS bukan Ahli Parlimen/parti biasa.
 export const DEWANS = ["semua", "dewan-negara", "dewan-rakyat", "kamar-khas"];
+
+/**
+ * Tab Dewan pada Carian Kata Kunci, mengikut susunan Figma. MMS berasingan
+ * daripada `DEWANS` supaya ia tidak muncul secara tidak diminta di /cari-mp.
+ */
+export const KEYWORD_DEWANS = [
+  "semua",
+  "dewan-rakyat",
+  "majlis-mengangkat-sumpah",
+  "dewan-negara",
+  "kamar-khas",
+];
 
 export const ALL_PARTIES = "all_parties";
 export const ALL_PARTIES2 = "all_parties2";
