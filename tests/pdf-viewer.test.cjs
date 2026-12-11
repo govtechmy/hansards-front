@@ -454,6 +454,9 @@ test("opening follows the hash and conversation clicks update the controlled PDF
       "./search/highlight": {
         highlightKeyword: text => text,
         highlightKeywordMarkdown: text => text,
+        // hansard.tsx now parses PDF-extracted Roman lists before rendering.
+        // This fixture does not contain one, so keep its existing behaviour.
+        parseManualRomanList: () => null,
       },
     },
     { get: (values, name) => values[name] ?? stub }
