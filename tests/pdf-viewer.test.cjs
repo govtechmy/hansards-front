@@ -454,6 +454,10 @@ test("opening follows the hash and conversation clicks update the controlled PDF
       "./search/highlight": {
         highlightKeyword: text => text,
         highlightKeywordMarkdown: text => text,
+        // hardsard.tsx now detects PDF-extracted Roman lists before rendering.
+        // This fixture does not contain one, so keep its existing behaviour.
+        isManualRomanList: () => false,
+        preserveManualRomanListBreaks: text => text,
       },
     },
     { get: (values, name) => values[name] ?? stub }

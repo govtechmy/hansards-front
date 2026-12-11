@@ -14,7 +14,12 @@ import { ReactNode, useContext, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { createPdfSession, PdfSession } from "./pdf-session";
 import SpeechBubble from "./bubble";
-import { highlightKeyword, highlightKeywordMarkdown } from "./search/highlight";
+import {
+  highlightKeyword,
+  highlightKeywordMarkdown,
+  isManualRomanList,
+  normaliseManualRomanList,
+} from "./search/highlight";
 import CiteButton from "../cite";
 import ShareButton from "../share";
 import HansardSearchBar from "./search-bar";
@@ -230,6 +235,15 @@ const Hansard = ({
         const names = author.includes(" [") ? author.split(" [") : [author];
 
         const IS_YDP = isYDP(author);
+        // Tidak bergantung pada `author === "ANNOTATION"`: extraction lama
+        // kadang-kadang menyimpan senarai Roman sebagai rekod ucapan (kad
+        // dengan footer), bukan anotasi kosong. Bentuk kandungan itu sendiri
+        // ialah bukti yang selamat, dan detektor sudah memerlukan `(i)` pada
+        // awal teks serta sekurang-kurangnya dua marker Roman.
+        const isManualList = isManualRomanList(speech);
+        const renderedSpeech = isManualList
+          ? normaliseManualRomanList(speech)
+          : speech;
         const unspecified_author = ["Beberapa Ahli", "Seorang Ahli"].includes(
           author
         );
@@ -291,8 +305,11 @@ const Hansard = ({
               <></>
             )}
             {author === "ANNOTATION" ? (
-              <div className="a" id={`${index}`}>
-                {highlightKeywordMarkdown(speech, speech_id)}
+              <div
+                className={cn("a", isManualList && "manual-list")}
+                id={`${index}`}
+              >
+                {highlightKeywordMarkdown(renderedSpeech, speech_id)}
               </div>
             ) : (
               <SpeechBubble
@@ -314,7 +331,13 @@ const Hansard = ({
                 source_page_start={source_page_start}
                 source_page_end={source_page_end}
               >
-                {highlightKeywordMarkdown(speech, speech_id)}
+                {isManualList ? (
+                  <div className="manual-list">
+                    {highlightKeywordMarkdown(renderedSpeech, speech_id)}
+                  </div>
+                ) : (
+                  highlightKeywordMarkdown(renderedSpeech, speech_id)
+                )}
               </SpeechBubble>
             )}
           </div>

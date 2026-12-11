@@ -6,6 +6,71 @@ time.t {
 /* annotation */
 div.a {
   @apply scroll-mt-40 text-center italic text-foreground lg:scroll-mt-60;
+
+  /*
+   * Senarai dalam anotasi, contohnya senarai nama di bawah "LANTIKAN BAHARU".
+   * Markdown menukar "1. 2. 3." dalam data kepada <ol>, dan preflight Tailwind
+   * membuang nombornya (`ol, ul { list-style: none }`). Peraturan senarai
+   * untuk gelembung ucapan ada di bawah `div.s`, tetapi anotasi bukan anak
+   * `div.s`, jadi nombor hanya hilang di sini.
+   *
+   * Susunannya mengikut PDF: nombor tergantung di sebelah kiri, nama rata kiri
+   * dengan inden, dan baris yang bersambung sejajar dengan permulaan nama, bukan
+   * di bawah nombor. Itu sebab `list-outside` dengan `ps-8` (ruang untuk
+   * nombor, termasuk "10."). Penanda `list-inside` tidak dapat membuat inden
+   * tergantung.
+   *
+   * Anotasi lain kekal di tengah, jadi blok senarai itu sahaja yang rata kiri
+   * (`text-left`). `w-fit mx-auto` menyusutkan blok kepada lebar item terpanjang
+   * dan meletakkannya di tengah, supaya pada skrin lebar senarai tidak
+   * terdampar di tepi kiri jauh daripada tajuk "LANTIKAN BAHARU" di tengah.
+   * Pada lajur sempit, contohnya bila PDF dibuka, ia hampir selebar lajur dan
+   * kelihatan rata kiri. `max-w-full` menghalangnya melebihi lajur.
+   *
+   * `li > p` tidak perlu dijadikan inline di sini: dengan `list-outside`,
+   * nombor sejajar dengan baris pertama <p> walaupun renderer membungkus
+   * setiap <li> dengan <p>.
+   */
+  ul,
+  ol {
+    @apply mx-auto w-fit max-w-full list-outside ps-8 text-left;
+  }
+
+  ul {
+    @apply list-disc;
+  }
+
+  ol {
+    @apply list-decimal;
+  }
+}
+
+/*
+ * Senarai Roman manual dari extraction lama, contohnya `(i) ...` hingga
+ * `(xviii) ...`. Ia bukan <ol>; `isManualRomanList()` pada komponen
+ * menandakan blok ini, dan `normaliseManualRomanList()` membina <ol> dengan
+ * satu <li> bagi setiap item. Rupa di bawah mengikut PDF: teks biasa (bukan
+ * italic), rata kiri, rapat, serta hanging indent 2rem supaya baris sambungan
+ * bermula di bawah teks selepas `(i)`, bukan di bawah penanda.
+ *
+ * Sesetengah dokumen lama menyimpan senarai ini sebagai rekod ucapan di
+ * dalam kad (`div.s .c`), bukan `author: ANNOTATION` (`div.a`). Kedua-dua
+ * bentuk perlu menerima gaya sama.
+ */
+div.a.manual-list,
+div.s .manual-list {
+  @apply mx-auto w-fit max-w-full text-left not-italic leading-5;
+}
+
+div.a.manual-list p,
+div.s .manual-list p {
+  @apply inline;
+}
+
+div.a.manual-list ol,
+div.s .manual-list ol {
+  @apply list-outside ps-8;
+  list-style-type: lower-roman;
 }
 
 /* speech */
