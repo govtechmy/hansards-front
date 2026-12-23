@@ -6,6 +6,7 @@ import type { PdfSession } from "./pdf-session";
 import { Button } from "@govtechmy/myds-react/button";
 import { ZoomInIcon, ZoomOutIcon } from "@govtechmy/myds-react/icon";
 import type { PDFDocumentProxy } from "pdfjs-dist";
+import { buildDownloadPath } from "@lib/downloads";
 
 // Keep this local worker matched to react-pdf's pinned PDF.js version.
 pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
@@ -14,9 +15,17 @@ const singlePageOptions = { disableAutoFetch: true, disableStream: true };
 const pdfControlClassName =
   "border-border hover:border-border-hover dark:hover:border-gray-400 text-center";
 
-/** Uses the same-origin proxy so PDF.js can request document byte ranges. */
+// /** Uses the same-origin proxy so PDF.js can request document byte ranges. */
+// const getPdfUrl = (filename: string) =>
+//   `/api/pdf?filename=${encodeURIComponent(filename)}`;
+
+/** Loads PDF bytes directly from the storage CDN. */
 const getPdfUrl = (filename: string) =>
-  `/api/pdf?filename=${encodeURIComponent(filename)}`;
+  buildDownloadPath(
+    filename,
+    "pdf",
+    filename.startsWith("mms_") ? "majlis-mengangkat-sumpah" : undefined
+  );
 
 /** Starts or reuses the session's document without fetching extra pages eagerly. */
 const loadPdf = (filename: string, session: PdfSession) =>
