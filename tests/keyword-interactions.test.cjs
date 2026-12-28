@@ -42,10 +42,13 @@ test("excerpt headings include the selected graph date range", () => {
   );
 });
 
-test("chart clicks ignore empty periods and pass the selected label", () => {
+test("chart clicks allow zero periods and pass the selected label", () => {
   assert.ok(timeseriesSource.includes("getElementsAtEventForMode"));
   assert.ok(timeseriesSource.includes("{ intersect: false }"));
-  assert.ok(timeseriesSource.includes("if (!hasData) return;"));
+  assert.ok(!timeseriesSource.includes("if (!hasData) return;"));
+  assert.ok(
+    keywordSource.includes("count === 0 && selectedDate && !chartEmpty")
+  );
   assert.ok(timeseriesSource.includes("onClick(label, index)"));
 });
 
