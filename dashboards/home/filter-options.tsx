@@ -8,9 +8,9 @@ export const DEWANS = ["semua", "dewan-negara", "dewan-rakyat", "kamar-khas"];
  */
 export const KEYWORD_DEWANS = [
   "semua",
-  "dewan-rakyat",
-  "majlis-mengangkat-sumpah",
   "dewan-negara",
+  "majlis-mengangkat-sumpah",
+  "dewan-rakyat",
   "kamar-khas",
 ];
 

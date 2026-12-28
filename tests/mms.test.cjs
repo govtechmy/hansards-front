@@ -335,9 +335,9 @@ test("keyword search has an MMS tab in Figma order without changing cari-mp", ()
 
   assert.deepEqual(plain(options.KEYWORD_DEWANS), [
     "semua",
-    "dewan-rakyat",
-    "majlis-mengangkat-sumpah",
     "dewan-negara",
+    "majlis-mengangkat-sumpah",
+    "dewan-rakyat",
     "kamar-khas",
   ]);
 
