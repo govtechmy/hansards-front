@@ -24,7 +24,7 @@ const CatalogIndexLayout = ({ children }: { children: ReactNode }) => {
     },
     {
       icon: DewanNegaraIcon,
-      name: "majlis_mengangkat_sumpah",
+      name: "carian_majlis_mengangkat_sumpah",
       path: routes.KATALOG_MMS,
     },
     {
