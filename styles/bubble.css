@@ -45,6 +45,29 @@ div.a {
   }
 }
 
+/*
+ * Senarai Roman manual dari extraction lama, contohnya `(i) ...` hingga
+ * `(xviii) ...`. Ia bukan <ol>; `isManualRomanList()` pada komponen
+ * menandakan blok ini, dan `normaliseManualRomanList()` membina <ol> dengan
+ * satu <li> bagi setiap item. Rupa di bawah mengikut PDF: teks biasa (bukan
+ * italic), rata kiri, rapat, serta hanging indent 2rem supaya baris sambungan
+ * bermula di bawah teks selepas `(i)`, bukan di bawah penanda.
+ *
+ * Sesetengah dokumen lama menyimpan senarai ini sebagai rekod ucapan di
+ * dalam kad (`div.s .c`), bukan `author: ANNOTATION` (`div.a`). Kedua-dua
+ * bentuk perlu menerima gaya sama.
+ */
+div.a > ol.manual-list,
+div.s ol.manual-list {
+  @apply mx-auto w-fit max-w-full list-outside ps-8 text-left not-italic leading-5;
+  list-style-type: lower-roman;
+}
+
+div.a > ol.manual-list li > p,
+div.s ol.manual-list li > p {
+  @apply inline;
+}
+
 /* speech */
 div.s {
   @apply relative flex max-w-[1000px] scroll-mt-40 flex-row gap-3 px-11 sm:px-12 lg:scroll-mt-60;

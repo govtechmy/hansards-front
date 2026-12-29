@@ -21,6 +21,7 @@ import KeywordFilter, { TakwimTerm } from "./keyword-filter";
 import Excerpts, { ExcerptsProps } from "../excerpts";
 import { RelatedSearch, Speaker } from "@lib/types";
 import { get } from "@lib/api";
+import { keywordDewanTranslationKey } from "../filter-options";
 import {
   Callout,
   CalloutContent,
@@ -80,10 +81,8 @@ const Keyword = ({
 
   const { q, dewan, tarikh_mula, tarikh_akhir, graf_mula } = query;
   const keyword = q ? String(q) : undefined;
-  // The word that is really searched: the backend's correction when there is
-  // one, otherwise what the user typed. `keyword` stays the typed word because
-  // the search box must keep showing it (see `keywordQuery` below).
-  const usedKeyword = relatedSearch?.corrected ?? keyword;
+  // Kata yang dicari: sentiasa kata yang ditaip. Cadangan diguna hanya bila chip diklik.
+  const usedKeyword = keyword;
   // Check if the keyword is an exact match (enclosed in double quotes)
   const isExactMatch = typeof q === "string" && /^\".+\"$/.test(q.trim());
   const [keywordQuery, setKeywordQuery] = useState(keyword ?? "");
@@ -373,13 +372,13 @@ const Keyword = ({
               house !== "semua" &&
               t("timeseries_title", {
                 keyword: usedKeyword,
-                house: t(house.replace("-", "_"), { ns: "common" }),
+                house: t(keywordDewanTranslationKey(house), { ns: "common" }),
               })}
 
             {house === "semua" &&
               t("all_timeseries_title", {
                 keyword: usedKeyword,
-                house: t(house.replace("-", "_"), { ns: "common" }),
+                house: t(keywordDewanTranslationKey(house), { ns: "common" }),
               })}
           </h3>
           <SliderProvider>
@@ -451,6 +450,16 @@ const Keyword = ({
         keputusan carian, bukan sekadar kekal melihat graf.
       */}
       <div ref={resultsRef} className="scroll-mt-20" />
+
+      {/* Klik bar bernilai 0: papar tiada hasil untuk tempoh itu */}
+      {count === 0 && selectedDate && !chartEmpty && (
+        <div className="flex justify-center py-8 lg:py-12">
+          <div className="flex items-center gap-2 rounded-md bg-border px-3 py-1.5">
+            <FaceFrownIcon className="size-6" />
+            {t("placeholder.no_results", { ns: "common" })}
+          </div>
+        </div>
+      )}
 
       {count > 0 && (
         <>

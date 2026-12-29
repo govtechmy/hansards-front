@@ -287,6 +287,22 @@ test("MP requests use the archive start while preserving explicit dates and grou
   }
 });
 
+test("date card renders a fallback for malformed dates", () => {
+  const { default: DateCard } = load("components/Card/date-card.tsx", {
+    "@hooks/useTranslation": {
+      useTranslation: () => ({ i18n: { language: "ms-MY" } }),
+    },
+    "@lib/helpers": { cn: (...values) => values.filter(Boolean).join(" ") },
+  });
+  const card = DateCard({ date: "not-a-date", size: "sm" });
+  const layout = React.Children.toArray(card.props.children)[0];
+  const values = React.Children.toArray(layout.props.children).map(
+    child => child.props.children
+  );
+
+  assert.deepEqual(values, ["", "N/A", ""]);
+});
+
 test("graph dates filter results without changing chart or counter ranges", async () => {
   const calls = [];
   const { getServerSideProps } = load("pages/cari/index.tsx", {
@@ -337,4 +353,59 @@ test("graph dates filter results without changing chart or counter ranges", asyn
       ["2020-01-01", "2020-12-31"]
     );
   }
+});
+
+test("keyword suggestion remains visible for a typed query with no matches", async () => {
+  const calls = [];
+  const { getServerSideProps } = load("pages/cari/index.tsx", {
+    "@dashboards/home/layout": {},
+    "@components/Metadata": {},
+    "@dashboards/home/coming-soon": {},
+    "@dashboards/home/keyword": {},
+    "@lib/decorators": { withi18n: (_, handler) => handler },
+    "@lib/related-search": {
+      buildRelatedSearch: (q, corrected) => ({ original: q, corrected }),
+      suggestableQuery: q => q,
+    },
+    "@lib/api": {
+      get: async (route, params, base, config) => {
+        calls.push({ route, params, base, config });
+        if (route === "api/search/suggestion")
+          return { data: { did_you_mean: "minyak" } };
+        if (route === "api/search/") {
+          throw Object.assign(new Error("No speeches found"), {
+            response: {
+              status: 404,
+              data: "No speeches found with the given query.",
+            },
+          });
+        }
+        if (route === "api/search-plot/")
+          return { data: { chart_data: { date: [], freq: [] } } };
+        if (route === "api/search/counter")
+          return { data: { house_counts: {} } };
+        if (route === "api/author/") return { data: [] };
+        return { data: [] };
+      },
+    },
+  });
+
+  const result = await getServerSideProps({ query: { q: "minyakk" } });
+  const searchCalls = calls.filter(call =>
+    ["api/search/", "api/search-plot/", "api/search/counter"].includes(
+      call.route
+    )
+  );
+  const suggestionCall = calls.find(
+    call => call.route === "api/search/suggestion"
+  );
+
+  assert.equal(suggestionCall.params.q, "minyakk");
+  assert.equal(suggestionCall.config.timeout, 1500);
+  assert.deepEqual(
+    searchCalls.map(call => call.params.q),
+    ["minyakk", "minyakk", "minyakk"]
+  );
+  assert.equal(result.props.relatedSearch.original, "minyakk");
+  assert.equal(result.props.relatedSearch.corrected, "minyak");
 });

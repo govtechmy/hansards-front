@@ -35,7 +35,7 @@ const COMPONENTS: ComponentTranslations = {
       "dewan_negara",
       "dewan_rakyat",
       "kamar_khas",
-      "majlis_mengangkat_sumpah",
+      "majlis_mengangkat_sumpah_penuh",
     ],
   },
   "data-catalogue/folder.tsx": {

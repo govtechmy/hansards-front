@@ -148,8 +148,23 @@ export const SearchEventContext = createContext(searchEventStore);
 export const SearchProvider = (props: SearchProviderProps) => {
   const [store, dispatch] = useReducer(reducer, defaultStore);
 
+  // Child effects register first, so use the rendered order for search navigation.
+  const matchedList = useMemo(() => {
+    if (typeof document === "undefined") return store.matchedList;
+    const positions = new Map(
+      Array.from(document.querySelectorAll("mark[id]"), (mark, index) => [
+        mark.id,
+        index,
+      ])
+    );
+    return [...store.matchedList].sort(
+      (a, b) =>
+        (positions.get(a.id) ?? Infinity) - (positions.get(b.id) ?? Infinity)
+    );
+  }, [store.matchedList]);
+
   const activeCount = store.activeCount;
-  const totalCount = store.matchedList?.length;
+  const totalCount = matchedList?.length;
   const onSearchChange = useCallback(
     debounce((searchValue: string) => {
       dispatch({ type: IActionTypes.setSearchValue, payload: { searchValue } });
@@ -158,7 +173,7 @@ export const SearchProvider = (props: SearchProviderProps) => {
   );
 
   const onResetSearch = useCallback(() => {
-    const firstMatch = store.matchedList[0];
+    const firstMatch = matchedList[0];
     dispatch({
       type: IActionTypes.setActiveMatch,
       payload: {
@@ -166,16 +181,16 @@ export const SearchProvider = (props: SearchProviderProps) => {
         activeCount: firstMatch ? 1 : 0,
       },
     });
-  }, [store.matchedList]);
+  }, [matchedList]);
 
   // Calculate previous match text
   const onPrev = useCallback(
     (fixedHeaderHeight: ReactNode) => {
       if (activeCount > 0) {
         let prevActiveCount =
-          activeCount - 1 < 1 ? store.matchedList.length : activeCount - 1;
+          activeCount - 1 < 1 ? matchedList.length : activeCount - 1;
         let matchIndex = prevActiveCount - 1;
-        let prevActiveId = store.matchedList[matchIndex].id;
+        let prevActiveId = matchedList[matchIndex].id;
         dispatch({
           type: IActionTypes.setActiveMatch,
           payload: { activeId: prevActiveId, activeCount: prevActiveCount },
@@ -192,7 +207,7 @@ export const SearchProvider = (props: SearchProviderProps) => {
         }
       }
     },
-    [activeCount, totalCount]
+    [activeCount, matchedList]
   );
 
   // Calculate next match text
@@ -201,9 +216,9 @@ export const SearchProvider = (props: SearchProviderProps) => {
       if (activeCount > 0) {
         // update active count
         let nextActiveCount =
-          activeCount + 1 > store.matchedList.length ? 1 : activeCount + 1;
+          activeCount + 1 > matchedList.length ? 1 : activeCount + 1;
         let matchIndex = nextActiveCount - 1;
-        let nextActiveId = store.matchedList[matchIndex].id;
+        let nextActiveId = matchedList[matchIndex].id;
         dispatch({
           type: IActionTypes.setActiveMatch,
           payload: { activeId: nextActiveId, activeCount: nextActiveCount },
@@ -220,7 +235,7 @@ export const SearchProvider = (props: SearchProviderProps) => {
         }
       }
     },
-    [activeCount, totalCount]
+    [activeCount, matchedList]
   );
 
   const onUpdateMatchList = useMemo(
@@ -254,7 +269,7 @@ export const SearchProvider = (props: SearchProviderProps) => {
 
   useEffect(() => {
     // After calculating all match components, calculate activeCount
-    if (store.matchedList.length > 0) {
+    if (matchedList.length > 0) {
       //   const hash = asPath.lastIndexOf("#");
       //   const url = hash !== -1 ? asPath.slice(0, hash) : asPath;
       //   const query_str = url.match(rx);
@@ -262,7 +277,7 @@ export const SearchProvider = (props: SearchProviderProps) => {
 
       //   if (searchValue && hash > -1) {
       //     const activeId = `${asPath.slice(hash + 1)}_0`;
-      //     const activeCount = store.matchedList.findIndex(
+      //     const activeCount = matchedList.findIndex(
       //       match => match.id === activeId
       //     );
       //     if (activeCount > -1)
@@ -273,7 +288,7 @@ export const SearchProvider = (props: SearchProviderProps) => {
       //   } else
       dispatch({
         type: IActionTypes.setActiveMatch,
-        payload: { activeId: store.matchedList[0].id, activeCount: 1 },
+        payload: { activeId: matchedList[0].id, activeCount: 1 },
       });
     } else {
       dispatch({
@@ -281,12 +296,13 @@ export const SearchProvider = (props: SearchProviderProps) => {
         payload: { activeId: "", activeCount: 0 },
       });
     }
-  }, [store.matchedList]);
+  }, [matchedList]);
 
   return (
     <SearchContext.Provider
       value={{
         ...store,
+        matchedList,
         totalCount,
         ignorecase: props.value?.ignorecase,
       }}

@@ -93,17 +93,17 @@ export const getServerSideProps: GetServerSideProps = withi18n(
 
     //Carian dicadangkan
     const typed = suggestableQuery(q, exactSearch);
-    const suggestion = typed
-      ? await get("api/search/suggestion", { q: typed }, "api", {
-          timeout: SUGGESTION_TIMEOUT_MS,
-        })
-          .then(res => res.data?.did_you_mean)
-          .catch(() => null)
-      : null;
-    const relatedSearch = buildRelatedSearch(q, suggestion, exactSearch);
-    const searchQ = relatedSearch?.corrected ?? q;
+    // Cadangan hanya dipaparkan; carian guna kata yang ditaip sehingga chip diklik
+    const searchQ = q;
 
-    const results = await Promise.allSettled([
+    const [
+      excerptResult,
+      plotResult,
+      speakersResult,
+      counterResult,
+      takwimResult,
+      suggestionResult,
+    ] = await Promise.allSettled([
       get("api/search/", {
         q: searchQ,
         house: dewan,
@@ -140,17 +140,36 @@ export const getServerSideProps: GetServerSideProps = withi18n(
       get(
         `api/sitting/list?house=dewan-rakyat&house=dewan-negara&house=kamar-khas`
       ),
+      typed
+        ? get("api/search/suggestion", { q: typed }, "api", {
+            timeout: SUGGESTION_TIMEOUT_MS,
+          }).then(res => res.data?.did_you_mean)
+        : Promise.resolve(null),
     ]);
 
-    const [excerpt, data, speakers, counter, takwim] = results.map(e => {
+    const [excerpt, data, speakers, counter, takwim] = [
+      excerptResult,
+      plotResult,
+      speakersResult,
+      counterResult,
+      takwimResult,
+    ].map(e => {
       if (e.status === "rejected") return {};
       else return e.value.data;
     });
+    const suggestion =
+      suggestionResult.status === "fulfilled" ? suggestionResult.value : null;
+    const relatedSearch = buildRelatedSearch(q, suggestion, exactSearch);
 
     // Carian gagal (Requirement 9, peraturan 7): jangan paparkan chip walaupun
-    // cadangan berjaya, kerana tiada hasil untuk kata dibetulkan itu.
+    // cadangan berjaya. API menggunakan 404 khusus untuk carian tanpa hasil.
+    const searchHasNoResults =
+      excerptResult.status === "rejected" &&
+      excerptResult.reason?.response?.status === 404;
     const shownRelatedSearch =
-      results[0].status === "rejected" ? null : relatedSearch;
+      excerptResult.status === "rejected" && !searchHasNoResults
+        ? null
+        : relatedSearch;
 
     const rawHouseCounts =
       counter && typeof counter === "object" && counter.house_counts
