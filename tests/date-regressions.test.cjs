@@ -287,6 +287,22 @@ test("MP requests use the archive start while preserving explicit dates and grou
   }
 });
 
+test("date card renders a fallback for malformed dates", () => {
+  const { default: DateCard } = load("components/Card/date-card.tsx", {
+    "@hooks/useTranslation": {
+      useTranslation: () => ({ i18n: { language: "ms-MY" } }),
+    },
+    "@lib/helpers": { cn: (...values) => values.filter(Boolean).join(" ") },
+  });
+  const card = DateCard({ date: "not-a-date", size: "sm" });
+  const layout = React.Children.toArray(card.props.children)[0];
+  const values = React.Children.toArray(layout.props.children).map(
+    child => child.props.children
+  );
+
+  assert.deepEqual(values, ["", "N/A", ""]);
+});
+
 test("graph dates filter results without changing chart or counter ranges", async () => {
   const calls = [];
   const { getServerSideProps } = load("pages/cari/index.tsx", {

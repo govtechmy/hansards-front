@@ -1,4 +1,8 @@
+import { useTranslation } from "@hooks/useTranslation";
 import { cn } from "@lib/helpers";
+import { format, isValid } from "date-fns";
+import enGB from "date-fns/locale/en-GB/index.js";
+import ms from "date-fns/locale/ms/index.js";
 
 interface DateCardProps {
   className?: string;
@@ -7,7 +11,14 @@ interface DateCardProps {
 }
 
 const DateCard = ({ className, date, size }: DateCardProps) => {
-  const _date = (date ? new Date(date) : new Date()).toDateString().split(" ");
+  const { i18n } = useTranslation();
+  // Bulan ikut bahasa: Ogo/Dis bila Melayu, Aug/Dec bila English.
+  const dateValue = date ? new Date(date) : new Date();
+  const _date = isValid(dateValue)
+    ? format(dateValue, "EEE MMM dd yyyy", {
+        locale: i18n.language === "ms-MY" ? ms : enGB,
+      }).split(" ")
+    : ["", "N/A", ""];
 
   return (
     <>
