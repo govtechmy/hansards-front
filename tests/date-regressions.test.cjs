@@ -355,7 +355,7 @@ test("graph dates filter results without changing chart or counter ranges", asyn
   }
 });
 
-test("keyword suggestion is displayed while the initial search uses the typed query", async () => {
+test("keyword suggestion remains visible for a typed query with no matches", async () => {
   const calls = [];
   const { getServerSideProps } = load("pages/cari/index.tsx", {
     "@dashboards/home/layout": {},
@@ -368,11 +368,18 @@ test("keyword suggestion is displayed while the initial search uses the typed qu
       suggestableQuery: q => q,
     },
     "@lib/api": {
-      get: async (route, params) => {
-        calls.push({ route, params });
+      get: async (route, params, base, config) => {
+        calls.push({ route, params, base, config });
         if (route === "api/search/suggestion")
           return { data: { did_you_mean: "minyak" } };
-        if (route === "api/search/") return { data: { count: 0, results: [] } };
+        if (route === "api/search/") {
+          throw Object.assign(new Error("No speeches found"), {
+            response: {
+              status: 404,
+              data: "No speeches found with the given query.",
+            },
+          });
+        }
         if (route === "api/search-plot/")
           return { data: { chart_data: { date: [], freq: [] } } };
         if (route === "api/search/counter")
@@ -389,7 +396,12 @@ test("keyword suggestion is displayed while the initial search uses the typed qu
       call.route
     )
   );
+  const suggestionCall = calls.find(
+    call => call.route === "api/search/suggestion"
+  );
 
+  assert.equal(suggestionCall.params.q, "minyakk");
+  assert.equal(suggestionCall.config.timeout, 10000);
   assert.deepEqual(
     searchCalls.map(call => call.params.q),
     ["minyakk", "minyakk", "minyakk"]
