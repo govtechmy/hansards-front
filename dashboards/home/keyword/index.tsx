@@ -80,10 +80,8 @@ const Keyword = ({
 
   const { q, dewan, tarikh_mula, tarikh_akhir, graf_mula } = query;
   const keyword = q ? String(q) : undefined;
-  // The word that is really searched: the backend's correction when there is
-  // one, otherwise what the user typed. `keyword` stays the typed word because
-  // the search box must keep showing it (see `keywordQuery` below).
-  const usedKeyword = relatedSearch?.corrected ?? keyword;
+  // Kata yang dicari: sentiasa kata yang ditaip. Cadangan diguna hanya bila chip diklik.
+  const usedKeyword = keyword;
   // Check if the keyword is an exact match (enclosed in double quotes)
   const isExactMatch = typeof q === "string" && /^\".+\"$/.test(q.trim());
   const [keywordQuery, setKeywordQuery] = useState(keyword ?? "");

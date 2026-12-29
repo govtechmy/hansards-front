@@ -338,3 +338,46 @@ test("graph dates filter results without changing chart or counter ranges", asyn
     );
   }
 });
+
+test("keyword suggestion is displayed while the initial search uses the typed query", async () => {
+  const calls = [];
+  const { getServerSideProps } = load("pages/cari/index.tsx", {
+    "@dashboards/home/layout": {},
+    "@components/Metadata": {},
+    "@dashboards/home/coming-soon": {},
+    "@dashboards/home/keyword": {},
+    "@lib/decorators": { withi18n: (_, handler) => handler },
+    "@lib/related-search": {
+      buildRelatedSearch: (q, corrected) => ({ original: q, corrected }),
+      suggestableQuery: q => q,
+    },
+    "@lib/api": {
+      get: async (route, params) => {
+        calls.push({ route, params });
+        if (route === "api/search/suggestion")
+          return { data: { did_you_mean: "minyak" } };
+        if (route === "api/search/") return { data: { count: 0, results: [] } };
+        if (route === "api/search-plot/")
+          return { data: { chart_data: { date: [], freq: [] } } };
+        if (route === "api/search/counter")
+          return { data: { house_counts: {} } };
+        if (route === "api/author/") return { data: [] };
+        return { data: [] };
+      },
+    },
+  });
+
+  const result = await getServerSideProps({ query: { q: "minyakk" } });
+  const searchCalls = calls.filter(call =>
+    ["api/search/", "api/search-plot/", "api/search/counter"].includes(
+      call.route
+    )
+  );
+
+  assert.deepEqual(
+    searchCalls.map(call => call.params.q),
+    ["minyakk", "minyakk", "minyakk"]
+  );
+  assert.equal(result.props.relatedSearch.original, "minyakk");
+  assert.equal(result.props.relatedSearch.corrected, "minyak");
+});

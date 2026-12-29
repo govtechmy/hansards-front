@@ -6,6 +6,7 @@ const { test } = require("node:test");
 const read = file => readFileSync(resolve(__dirname, "..", file), "utf8");
 
 const keywordSource = read("dashboards/home/keyword/index.tsx");
+const keywordFilterSource = read("dashboards/home/keyword/keyword-filter.tsx");
 const excerptsSource = read("dashboards/home/excerpts/index.tsx");
 const timeseriesSource = read("charts/timeseries.tsx");
 const bubbleSource = read("charts/bubble-cloud.tsx");
@@ -50,6 +51,20 @@ test("chart clicks allow zero periods and pass the selected label", () => {
     keywordSource.includes("count === 0 && selectedDate && !chartEmpty")
   );
   assert.ok(timeseriesSource.includes("onClick(label, index)"));
+});
+
+test("accepting a related search submits the corrected query", () => {
+  const handler = keywordFilterSource.match(
+    /const handleAcceptSuggestion = \(\) => \{([\s\S]*?)\n  \};/
+  );
+
+  assert.ok(handler);
+  assert.ok(handler[1].includes("setKeywordQuery(relatedSearch.corrected)"));
+  assert.ok(
+    handler[1].includes(
+      'handleSearch({ q: relatedSearch.corrected, tepat: "", page: "" })'
+    )
+  );
 });
 
 test("clickable bubbles support Enter and Space activation", () => {

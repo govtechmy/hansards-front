@@ -16,7 +16,7 @@ import { capitalize } from "@lib/utils";
 
 interface RelatedSearchChipProps {
   relatedSearch: RelatedSearch;
-  /** Arrow: put the suggestion in the search box */
+  /** Arrow: search for the suggestion */
   onAccept: () => void;
   /** x: search again for exactly what the user typed */
   onReject: () => void;

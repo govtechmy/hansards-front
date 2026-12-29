@@ -326,12 +326,12 @@ const KeywordFilter = ({
     );
   };
 
-  // Chip arrow: put the suggestion in the search box. No new search; the
-  // results stay and the user presses Enter (or Cari) when ready
+  // Chip arrow: cari kata cadangan
   const handleAcceptSuggestion = () => {
     if (!relatedSearch) return;
     setKeywordQuery(relatedSearch.corrected);
     inputRef.current && inputRef.current.focus();
+    handleSearch({ q: relatedSearch.corrected, tepat: "", page: "" });
   };
 
   // Chip x: search again for exactly what the user typed. `q` is already in

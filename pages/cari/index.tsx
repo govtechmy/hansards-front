@@ -101,7 +101,8 @@ export const getServerSideProps: GetServerSideProps = withi18n(
           .catch(() => null)
       : null;
     const relatedSearch = buildRelatedSearch(q, suggestion, exactSearch);
-    const searchQ = relatedSearch?.corrected ?? q;
+    // Cadangan hanya dipaparkan; carian guna kata yang ditaip sehingga chip diklik
+    const searchQ = q;
 
     const results = await Promise.allSettled([
       get("api/search/", {
