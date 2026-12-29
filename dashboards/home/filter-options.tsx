@@ -14,6 +14,14 @@ export const KEYWORD_DEWANS = [
   "kamar-khas",
 ];
 
+export const keywordDewanTranslationKey = (
+  key: string,
+  wording: "full" | "short" = "full"
+) =>
+  key === "majlis-mengangkat-sumpah"
+    ? `majlis_mengangkat_sumpah_${wording === "short" ? "carian" : "penuh"}`
+    : key.replace(/-/g, "_");
+
 export const ALL_PARTIES = "all_parties";
 export const ALL_PARTIES2 = "all_parties2";
 

@@ -49,6 +49,7 @@ import {
   ALL_PARTIES,
   BOTH_GENDERS,
   KEYWORD_DEWANS,
+  keywordDewanTranslationKey,
   ETHNICITIES,
   GENDERS,
 } from "../filter-options";
@@ -238,10 +239,7 @@ const KeywordFilter = ({
   }, [tarikh_mula, tarikh_akhir]);
 
   const DEWAN_OPTIONS: OptionType[] = KEYWORD_DEWANS.map((key: string) => ({
-    // Ganti semua sengkang. `String.replace("-", "_")` hanya mengganti yang
-    // pertama, jadi "majlis-mengangkat-sumpah" menjadi
-    // "majlis_mengangkat-sumpah" dan i18n memaparkan kunci mentah.
-    label: t(key.replace(/-/g, "_"), { ns: "common" }),
+    label: t(keywordDewanTranslationKey(key, "short"), { ns: "common" }),
     value: key,
   }));
 

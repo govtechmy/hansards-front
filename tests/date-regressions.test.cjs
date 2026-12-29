@@ -401,7 +401,7 @@ test("keyword suggestion remains visible for a typed query with no matches", asy
   );
 
   assert.equal(suggestionCall.params.q, "minyakk");
-  assert.equal(suggestionCall.config.timeout, 10000);
+  assert.equal(suggestionCall.config.timeout, 1500);
   assert.deepEqual(
     searchCalls.map(call => call.params.q),
     ["minyakk", "minyakk", "minyakk"]

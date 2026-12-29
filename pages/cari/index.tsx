@@ -50,7 +50,7 @@ const Home: Page = ({
 /**
  * Had masa panggilan `api/search/suggestion` .
  */
-const SUGGESTION_TIMEOUT_MS = 5000;
+const SUGGESTION_TIMEOUT_MS = 1500;
 
 export const getServerSideProps: GetServerSideProps = withi18n(
   ["demografi", "enum", "home", "kehadiran", "party"],

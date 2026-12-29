@@ -349,6 +349,14 @@ test("keyword search has an MMS tab in Figma order without changing cari-mp", ()
     "dewan-rakyat",
     "kamar-khas",
   ]);
+  assert.equal(
+    options.keywordDewanTranslationKey("majlis-mengangkat-sumpah"),
+    "majlis_mengangkat_sumpah_penuh"
+  );
+  assert.equal(
+    options.keywordDewanTranslationKey("majlis-mengangkat-sumpah", "short"),
+    "majlis_mengangkat_sumpah_carian"
+  );
 
   const keywordFilter = readFileSync(
     resolve(__dirname, "../dashboards/home/keyword/keyword-filter.tsx"),
@@ -360,7 +368,7 @@ test("keyword search has an MMS tab in Figma order without changing cari-mp", ()
   );
 
   assert.match(keywordFilter, /KEYWORD_DEWANS\.map/);
-  assert.match(keywordFilter, /key\.replace\(\/-\/g, "_"\)/);
+  assert.match(keywordFilter, /keywordDewanTranslationKey\(key, "short"\)/);
   assert.match(keywordFilter, /w-fit max-w-full overflow-x-auto/);
   assert.match(keywordFilter, /TabsList className="w-max flex-nowrap"/);
   assert.match(mpFilter, /DEWANS\.map/);

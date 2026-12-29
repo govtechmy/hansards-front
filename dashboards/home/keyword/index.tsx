@@ -21,6 +21,7 @@ import KeywordFilter, { TakwimTerm } from "./keyword-filter";
 import Excerpts, { ExcerptsProps } from "../excerpts";
 import { RelatedSearch, Speaker } from "@lib/types";
 import { get } from "@lib/api";
+import { keywordDewanTranslationKey } from "../filter-options";
 import {
   Callout,
   CalloutContent,
@@ -371,13 +372,13 @@ const Keyword = ({
               house !== "semua" &&
               t("timeseries_title", {
                 keyword: usedKeyword,
-                house: t(house.replace("-", "_"), { ns: "common" }),
+                house: t(keywordDewanTranslationKey(house), { ns: "common" }),
               })}
 
             {house === "semua" &&
               t("all_timeseries_title", {
                 keyword: usedKeyword,
-                house: t(house.replace("-", "_"), { ns: "common" }),
+                house: t(keywordDewanTranslationKey(house), { ns: "common" }),
               })}
           </h3>
           <SliderProvider>
