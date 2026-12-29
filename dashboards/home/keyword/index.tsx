@@ -450,6 +450,16 @@ const Keyword = ({
       */}
       <div ref={resultsRef} className="scroll-mt-20" />
 
+      {/* Klik bar bernilai 0: papar tiada hasil untuk tempoh itu */}
+      {count === 0 && selectedDate && !chartEmpty && (
+        <div className="flex justify-center py-8 lg:py-12">
+          <div className="flex items-center gap-2 rounded-md bg-border px-3 py-1.5">
+            <FaceFrownIcon className="size-6" />
+            {t("placeholder.no_results", { ns: "common" })}
+          </div>
+        </div>
+      )}
+
       {count > 0 && (
         <>
           {/* Excerpts document based on the keyword */}
